@@ -8,6 +8,9 @@
   --tint: #eef2ff;
   --border: #d9dee7;
   --good: #166534;
+  --mine: #257de0;
+  --dev: #f47230;
+  --tax: #00b894;
   --warn-bg: #fffbeb;
   --warn-border: #f0cf7a;
   --danger: #b91c1c;
@@ -216,12 +219,11 @@ fieldset {
 }
 
 .option input {
-  position: absolute;
-  inset-block-start: 20px;
-  inset-inline-end: 16px;
+  flex: none;
   width: 22px;
   height: 22px;
   margin: 0;
+  margin-inline-start: auto;
   accent-color: var(--primary);
 }
 
@@ -233,14 +235,9 @@ fieldset {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-inline-end: 30px;
   color: var(--primary-dark);
   font-size: 1.2rem;
   font-weight: 650;
-}
-
-.option-point {
-  font-size: 0.94rem;
 }
 
 /* 3. result */
@@ -257,35 +254,6 @@ fieldset {
   font-size: clamp(1.9rem, 7vw, 2.7rem);
   font-weight: 700;
   line-height: 1.25;
-}
-
-.houses {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  color: var(--primary);
-}
-
-.houses svg {
-  display: block;
-}
-
-.house-part {
-  position: relative;
-}
-
-/* The filled house is clipped from the top, so it fills up from the ground. */
-.house-part > span {
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-}
-
-.house-part > span svg {
-  flex: none;
 }
 
 .reality-line {
@@ -371,47 +339,336 @@ fieldset {
   background: var(--warn-bg);
 }
 
-.timeline {
-  list-style: none;
+/* Pictures and charts: blue is yours, orange goes to the developer, green goes to taxes and costs */
+.c-mine { fill: var(--mine); }
+.c-dev { fill: var(--dev); }
+.c-empty { fill: #c9d3e1; }
+.c-white { fill: #fff; stroke: #b7c6dc; }
+.c-wall { fill: #e9eff8; stroke: #b7c6dc; }
+.c-ground { fill: #cfe3d6; }
+.c-land { fill: #a9d3b6; stroke: #5d9e72; stroke-width: 1.5; }
+.c-flag { fill: var(--dev); stroke: #6b7280; stroke-width: 1.5; }
+.c-coin { fill: #f2b01e; stroke: #b97f00; }
+.c-sun { fill: #f2b01e; }
+.c-crane { fill: none; stroke: #d99a00; stroke-width: 4; }
+.c-arrow { fill: none; stroke: #64748b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.c-hatch { stroke: rgb(255 255 255 / 55%); stroke-width: 1.5; }
+
+.hero-scene {
+  display: block;
+  width: min(100%, 420px);
+  margin: 0 auto 12px;
+}
+
+.option .deal-scene {
+  width: 100%;
+  max-height: 110px;
+}
+
+.result-head .deal-scene {
+  width: 210px;
+}
+
+.key {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.key-mine, .bar-mine { background: var(--mine); }
+.key-dev, .bar-dev { background: var(--dev); }
+.key-tax, .bar-tax { background: var(--tax); }
+.key-in, .payment-in .payment-bar span { background: var(--good); }
+.key-out, .payment-out .payment-bar span { background: #64748b; }
+
+.rights {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.rights p {
+  font-size: 1.08rem;
+}
+
+.tower {
+  flex: none;
+  width: 190px;
+  margin: 0;
+  text-align: center;
+}
+
+.tower svg {
+  height: 210px;
+  max-width: 100%;
+}
+
+.tower figcaption {
+  font-size: 0.94rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tower small {
+  display: block;
+  font-weight: 400;
+}
+
+.lead {
+  margin-bottom: 10px;
+}
+
+.houses {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  color: var(--mine);
+}
+
+.houses-dev {
+  color: var(--dev);
+}
+
+.houses svg {
+  display: block;
+}
+
+.houses b {
+  margin-inline-start: 6px;
+  color: var(--ink);
+}
+
+.house-part {
+  position: relative;
+  display: inline-block;
+}
+
+.house-part > span {
+  position: absolute;
+  inset: 0;
+}
+
+.split {
+  display: flex;
+  gap: 12px;
   padding: 0;
-  margin-inline-start: 8px;
-  border-inline-start: 3px solid #c7d2fe;
+  list-style: none;
+}
+
+.split li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  flex-basis: 0;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  border-inline-start: 6px solid var(--mine);
+  background: #edf4fd;
+}
+
+.split .split-dev {
+  border-color: var(--dev);
+  background: #fef2eb;
+}
+
+.money {
+  margin: 0;
+}
+
+.money-bar {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+  margin: 10px 0 12px;
+}
+
+.money-bar span {
+  min-width: 4px;
+}
+
+.money-bar span:first-child {
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+}
+
+.money-bar span:last-child {
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+}
+
+.money ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.money li {
+  display: flex;
+  gap: 8px;
+}
+
+.money li .key {
+  margin-top: 6px;
+}
+
+.money li strong {
+  display: block;
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.reality {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin: 14px 0;
+}
+
+.versus {
+  display: grid;
+  gap: 14px;
+}
+
+.versus dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.legend {
+  display: flex;
+  gap: 18px;
+  margin-bottom: 14px;
+  font-size: 0.94rem;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeline {
+  padding: 0;
+  list-style: none;
 }
 
 .timeline li {
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 0 0 18px;
-  padding-inline-start: 22px;
+  min-height: 62px;
+  padding-bottom: 22px;
+  padding-inline-start: 58px;
 }
 
-.timeline li:last-child {
-  padding-bottom: 0;
-}
-
-.timeline li::before {
+.timeline li:not(:last-child)::before {
   content: '';
   position: absolute;
-  inset-inline-start: -9px;
-  top: 6px;
-  width: 15px;
-  height: 15px;
+  inset-inline-start: 20px;
+  top: 42px;
+  bottom: 0;
+  width: 3px;
+  background: #c7d2fe;
+}
+
+.stage-icon {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--tint);
+  color: var(--primary-dark);
 }
 
 .when {
   font-size: 0.92rem;
 }
 
-.money-in {
+.payment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+
+.payment-in b {
   color: var(--good);
-  font-weight: 600;
+}
+
+.payment-bar span {
+  display: block;
+  height: 12px;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+}
+
+.stage-home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--good);
+  font-weight: 650;
+}
+
+/* What the option means */
+.meaning p + p {
+  margin-top: 6px;
+}
+
+.meaning ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.meaning li {
+  display: flex;
+  gap: 8px;
+}
+
+.meaning li svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.pro {
+  color: var(--good);
+}
+
+.con {
+  color: #9a5b00;
+}
+
+.breakdown {
+  margin-top: 18px;
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 /* Assumptions and footer */
-.assumptions summary {
+.assumptions summary,
+.breakdown summary {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -422,11 +679,13 @@ fieldset {
   list-style: none;
 }
 
-.assumptions summary::-webkit-details-marker {
+.assumptions summary::-webkit-details-marker,
+.breakdown summary::-webkit-details-marker {
   display: none;
 }
 
-.assumptions[open] summary svg {
+.assumptions[open] summary svg,
+.breakdown[open] summary svg {
   transform: rotate(180deg);
 }
 
@@ -460,7 +719,20 @@ footer {
     grid-template-columns: 1fr;
   }
 
-  .assumptions dl > div {
+  .assumptions dl > div,
+  .payment {
     grid-template-columns: 1fr;
+  }
+
+  .rights,
+  .reality,
+  .split {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tower {
+    align-self: center;
+    width: 100%;
   }
 }

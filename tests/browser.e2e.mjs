@@ -51,6 +51,8 @@ try {
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}-${width}.png`), fullPage: true });
     };
 
+    const money = page.getByTestId('money');
+    assert.equal(await page.getByRole('img', { name: /החלק שלכם בבניין: 2 דירות ועוד 64% מדירה/ }).count(), 1);
     assert.equal(await headline.count(), 0, 'nothing is shown before an option is chosen');
     await check('start');
 
@@ -58,12 +60,18 @@ try {
     await area.focus();
     for (let i = 0; i < 5; i += 1) await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
-    assert.match(await headline.innerText(), /0\.92 מדירה/);
+    assert.match(await headline.innerText(), /92% מדירה/);
+    // The numbers and the assumptions stay closed until asked for.
+    assert.equal(await page.locator('details').count(), 2);
+    assert.equal(await page.locator('details[open]').count(), 0);
+    await check('combination-closed');
+    await page.getByText('כל המספרים, שורה אחר שורה').click();
     assert.match(await page.getByTestId('bottom-line').innerText(), /1,580,000/);
     const stage = (title) => page.getByRole('listitem').filter({ hasText: title });
     assert.match(await stage('חותמים עם היזם').innerText(), /מס שבח/);
-    assert.doesNotMatch(await stage('התכנית מאושרת').innerText(), /מס/);
+    assert.doesNotMatch(await stage('התכנית לשכונה מאושרת').innerText(), /מס/);
     assert.equal(await page.getByText('אם תבחרו להשלים').count(), 1, 'the completion is one payment');
+    assert.match(await money.innerText(), /נשאר לכם[^]*1\.58 מיליון[^]*68%[^]*מסים והוצאות[^]*32%/);
     await check('combination');
 
     await page.getByRole('radio', { name: /מזומן/ }).check();
@@ -74,8 +82,13 @@ try {
     await page.getByRole('radio', { name: /שירותי בנייה/ }).check();
     assert.match(await headline.innerText(), /עד 2 דירות/);
     assert.match(await page.getByTestId('reality').innerText(), /25 מתוך 102/);
+    assert.match(await money.innerText(), /תשלום על הבנייה[^]*3\.39 מיליון/);
+    assert.equal(await page.getByRole('img', { name: /כ-25 מתוך 102/ }).count(), 1);
     await page.getByText('על מה מבוסס החישוב?').click();
     await check('services');
+
+    // This version explains the options: no recommendation and nothing about financing.
+    assert.doesNotMatch(await page.locator('body').innerText(), /הכיוון שלכם|הלווא|משכנתא|ריבית|הון עצמי|מימון/);
 
     // Too little land for construction services; the result follows the input; mistakes are explained.
     await area.fill('50');

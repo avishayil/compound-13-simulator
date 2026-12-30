@@ -34,8 +34,6 @@ export interface Combination extends Deal {
 }
 
 export interface Services extends Deal {
-  /** Money to keep aside for surprises during construction; not a cost. */
-  reserve: number;
   /** Apartments if the developer's quota were shared equally between all the owners. */
   equalQuotaShare: number;
   /** Rights left after the whole apartments, sold to the developer. */
@@ -143,10 +141,23 @@ export function servicesDeal(areaSqm: number): Services | null {
   ];
   return {
     ...deal('services', apartments, flows),
-    reserve: total(construction, 'out') * A.construction.reserve,
     equalQuotaShare: land.rights * A.servicesQuota,
     rightsSold,
   };
+}
+
+export interface MoneySplit {
+  /** Apartments and money received. */
+  total: number;
+  construction: number;
+  taxesAndCosts: number;
+  left: number;
+}
+
+/** Where everything the owner receives goes. */
+export function moneySplit(d: Deal): MoneySplit {
+  const construction = total(d.flows.filter((f) => f.kind === 'construction'), 'out');
+  return { total: d.apartmentsValue + d.received, construction, taxesAndCosts: d.paid - construction, left: d.bottomLine };
 }
 
 export interface Stage {

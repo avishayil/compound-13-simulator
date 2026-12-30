@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { A } from '../src/assumptions';
-import { AREA_FOR_ONE_APARTMENT, cashDeal, combinationDeal, landOf, MAX_AREA, parseArea, servicesDeal, stagesOf, type Deal, type FlowKind } from '../src/calc';
+import { AREA_FOR_ONE_APARTMENT, cashDeal, combinationDeal, landOf, MAX_AREA, moneySplit, parseArea, servicesDeal, stagesOf, type Deal, type FlowKind } from '../src/calc';
 
 const paid = (d: Deal, kind: FlowKind, month?: number) =>
   d.flows.filter((f) => f.kind === kind && (month === undefined || f.month === month)).reduce((s, f) => s + f.amount, 0);
@@ -17,19 +17,19 @@ const REFERENCE = [
     area: 83.5,
     cash: { sale: 576150, costs: 11523, levy: 128470, gains: 109039 },
     combination: { levy: 128470, vat: 107382, gains: 128265 },
-    services: { n: 1, sale: 139255, costs: 2785, levySale: 31051, gains: 26355, levyPermit: 97419, installments: [152515, 249986, 336615, 341627, 346713, 265210], reserve: 169267 },
+    services: { n: 1, sale: 139255, costs: 2785, levySale: 31051, gains: 26355, levyPermit: 97419, installments: [152515, 249986, 336615, 341627, 346713, 265210] },
   },
   {
     area: 167,
     cash: { sale: 1152300, costs: 23046, levy: 256939, gains: 218079 },
     combination: { levy: 256939, vat: 214763, gains: 256530 },
-    services: { n: 2, sale: 278511, costs: 5570, levySale: 62102, gains: 52710, levyPermit: 194837, installments: [305030, 499972, 673230, 683254, 693427, 530420], reserve: 338533 },
+    services: { n: 2, sale: 278511, costs: 5570, levySale: 62102, gains: 52710, levyPermit: 194837, installments: [305030, 499972, 673230, 683254, 693427, 530420] },
   },
   {
     area: 334,
     cash: { sale: 2304600, costs: 46092, levy: 513879, gains: 436157 },
     combination: { levy: 513879, vat: 429526, gains: 513059 },
-    services: { n: 5, sale: 120127, costs: 2403, levySale: 26786, gains: 22735, levyPermit: 487093, installments: [762575, 1249929, 1683074, 1708134, 1733567, 1326050], reserve: 846333 },
+    services: { n: 5, sale: 120127, costs: 2403, levySale: 26786, gains: 22735, levyPermit: 487093, installments: [762575, 1249929, 1683074, 1708134, 1733567, 1326050] },
   },
 ];
 
@@ -59,7 +59,6 @@ describe.each(REFERENCE)('$area m² matches the full simulator', ({ area, cash, 
     near(paid(d, 'levy', 36), services.levyPermit);
     near(paid(d, 'capital_gains'), services.gains);
     A.construction.schedule.forEach((s, i) => near(paid(d, 'construction', s.month), services.installments[i]));
-    near(d.reserve, services.reserve);
   });
 });
 
@@ -82,6 +81,9 @@ describe('the deals', () => {
         if (!d) continue;
         const flows = stagesOf(d).flatMap((s) => s.flows);
         expect(flows).toHaveLength(d.flows.length);
+        const m = moneySplit(d);
+        expect(m.left + m.construction + m.taxesAndCosts).toBeCloseTo(m.total, 4);
+        expect(Math.min(m.left, m.construction, m.taxesAndCosts)).toBeGreaterThanOrEqual(0);
         expect(d.bottomLine).toBeCloseTo(d.apartmentsValue + d.received - d.paid, 4);
       }
   });

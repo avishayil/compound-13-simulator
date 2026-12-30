@@ -27,7 +27,6 @@ export const A = {
     costPerSqm: 11_000,
     developerProfit: 0.175,
     annualIndexation: 0.03,
-    reserve: 0.1,
     /** Payment milestones: month from signing and share of the price. */
     schedule: [
       { month: 0, share: 0.1 },

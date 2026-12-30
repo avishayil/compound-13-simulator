@@ -1,5 +1,5 @@
-import { useId, useState } from 'react';
-import { Bank, Buildings, CaretDown, HandCoins, Handshake, House, Info, Scales } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Buildings, CaretDown, Crane, HandCoins, Handshake, House, Key, PenNib, Scales, SealCheck, Stamp, ThumbsUp, WarningCircle, type Icon } from '@phosphor-icons/react';
 import { A } from './assumptions';
 import {
   APARTMENT_VALUE,
@@ -7,6 +7,7 @@ import {
   cashDeal,
   combinationDeal,
   landOf,
+  moneySplit,
   parseArea,
   QUOTA_APARTMENTS,
   servicesDeal,
@@ -20,44 +21,51 @@ import {
   type Stage,
 } from './calc';
 import { formatMoney, formatNumber, formatShort } from './format';
+import { DealScene, HeroScene, Houses, MoneyBar, RightsSplit, Tower, type Share } from './visuals';
 
 const PRESETS = [83.5, 167, 334, 500];
 const REPO_URL = 'https://github.com/avishayil/compound-13-simulator';
 const PLAN_URL = 'https://mavat.iplan.gov.il/SV4/1/3005361928/310';
 const pct = (x: number) => `${formatNumber(x * 100)}%`;
 
-const OPTIONS: { id: DealId; title: string; icon: typeof House; short: string; pros: string; cons: string }[] = [
+const OPTIONS: { id: DealId; title: string; icon: Icon; short: string; meaning: string[]; pros: string; cons: string }[] = [
   {
     id: 'combination',
     title: 'קומבינציה',
     icon: Handshake,
-    short: 'נותנים ליזם את הקרקע, והוא בונה ונותן לכם חלק מהדירות. על הבנייה לא משלמים.',
+    short: 'מחליפים קרקע בדירה. היזם בונה, ואתם מקבלים חלק מהדירות.',
+    meaning: [
+      'אתם נותנים את הקרקע. היזם נותן את הכסף ובונה.',
+      'כשהבניין מוכן מתחלקים בדירות: חלק שלכם וחלק שלו.',
+    ],
     pros: 'מקבלים דירה בלי לשלם על הבנייה.',
-    cons: 'המסים מגיעים לפני שיש דירה, וצריך כסף כדי לשלם אותם.',
+    cons: 'צריך לשלם מסים עוד לפני שמקבלים את הדירה.',
   },
   {
     id: 'cash',
     title: 'מזומן',
     icon: HandCoins,
-    short: 'מוכרים את הקרקע ליזם ומקבלים כסף. לא מקבלים דירה.',
-    pros: 'הכי פשוט: מקבלים כסף, בלי לחכות לבנייה ובלי לשלם עליה.',
-    cons: 'מוותרים על הדירה, ומשלמים מס שבח עוד לפני שהיזם משלם.',
+    short: 'מוכרים את הקרקע ומקבלים כסף. בלי דירה.',
+    meaning: ['היזם קונה מכם את הקרקע ומשלם לכם כסף.', 'מכאן הקרקע שלו, ומה שהוא בונה עליה כבר לא קשור אליכם.'],
+    pros: 'הכי פשוט. לא מחכים שהבניין ייבנה.',
+    cons: 'לא תהיה לכם דירה. חלק מהמס משלמים עוד לפני שהכסף מגיע.',
   },
   {
     id: 'services',
     title: 'שירותי בנייה',
     icon: Buildings,
-    short: 'הקרקע נשארת שלכם, ואתם משלמים ליזם כדי שיבנה עליה דירות בשבילכם.',
+    short: 'הקרקע נשארת שלכם, ואתם משלמים ליזם שיבנה לכם עליה דירות.',
+    meaning: ['היזם עובד בשבילכם: הוא בונה, ואתם משלמים לו על העבודה.', 'משלמים בכמה תשלומים לאורך הבנייה. בסוף הדירות שלכם.'],
     pros: 'מקבלים הכי הרבה דירות על אותה קרקע.',
-    cons: 'צריך הרבה כסף לאורך הבנייה, והיזם צריך להסכים.',
+    cons: 'צריך הרבה כסף כדי לשלם על הבנייה, והיזם צריך להסכים.',
   },
 ];
 
 const FLOW_LABEL: Record<FlowKind, string> = {
-  sale: 'כסף מהיזם על הקרקע',
+  sale: 'הכסף שהיזם משלם על הקרקע',
   sale_costs: 'עורך דין והוצאות מכירה',
-  levy: 'היטל השבחה',
-  capital_gains: 'מס שבח',
+  levy: 'תשלום לעירייה (היטל השבחה)',
+  capital_gains: 'מס למדינה על הרווח (מס שבח)',
   services_vat: 'מע״מ על הבנייה',
   construction: 'תשלום ליזם על הבנייה',
 };
@@ -65,19 +73,21 @@ const FLOW_LABEL: Record<FlowKind, string> = {
 function flowNote(kind: FlowKind, deal: DealId): string {
   switch (kind) {
     case 'sale':
-      return `${formatMoneyExact(A.developerPricePerSqm)} לכל מ״ר קרקע. זה מחיר לדוגמה, לא הצעה של יזם.`;
+      return `${formatMoneyExact(A.developerPricePerSqm)} לכל מ״ר קרקע. זה מחיר לדוגמה. אף יזם עוד לא הציע אותו.`;
     case 'sale_costs':
       return `${pct(A.saleCostRate)} ממחיר המכירה.`;
     case 'levy':
-      return `תשלום לעירייה: ${pct(A.tax.levy)} מהעלייה בשווי הקרקע בזכות התכנית.`;
+      return `התכנית החדשה מעלה את שווי הקרקע שלכם. העירייה לוקחת חצי מהעלייה.`;
     case 'capital_gains':
-      return deal === 'combination'
-        ? `${pct(A.tax.capitalGains)} מהרווח, רק על החלק שנותנים ליזם. מחושב לפי שווי הבנייה שתקבלו, אחרי ניכוי היטל ההשבחה.`
-        : `${pct(A.tax.capitalGains)} מהרווח${deal === 'services' ? ', רק על הקרקע שנמכרת' : ''}, אחרי ניכוי היטל ההשבחה וההוצאות.`;
+      return deal === 'services'
+        ? 'כשמוכרים קרקע ברווח, המדינה לוקחת 25% מהרווח. כאן רק על הקרקע שמכרתם.'
+        : deal === 'cash'
+          ? 'כשמוכרים קרקע ברווח, המדינה לוקחת 25% מהרווח.'
+          : 'נתתם ליזם חלק מהקרקע וקיבלתם דירה. מבחינת המדינה זו מכירה, והיא לוקחת 25% מהרווח.';
     case 'services_vat':
-      return `${pct(A.tax.vat)}. מבחינת המס, הבנייה של הדירה שלכם היא שירות שקיבלתם מהיזם.`;
+      return `${pct(A.tax.vat)}. היזם בונה לכם דירה, ועל עבודת הבנייה יש מע״מ.`;
     case 'construction':
-      return `${formatMoneyExact(A.construction.costPerSqm)} למ״ר, ועוד ${pct(A.construction.developerProfit)} רווח ליזם ומע״מ. כולל עליית מחירים של ${pct(A.construction.annualIndexation)} בשנה.`;
+      return `${formatMoneyExact(A.construction.costPerSqm)} למ״ר, ועוד רווח ליזם ומע״מ. לקחנו בחשבון שהמחירים יעלו קצת כל שנה.`;
   }
 }
 
@@ -86,46 +96,33 @@ function formatMoneyExact(x: number) {
   return `₪${x.toLocaleString('he-IL')}`;
 }
 
-const STAGE: Record<Stage['id'], { title: string; when: string }> = {
-  signing: { title: 'חותמים עם היזם', when: 'היום' },
-  approval: { title: 'התכנית מאושרת', when: 'בעוד כחצי שנה' },
-  developer_payment: { title: 'היזם משלם על הקרקע', when: 'בעוד כשנתיים' },
-  permit: { title: 'היתר בנייה', when: 'בעוד כ-3 שנים' },
-  building: { title: 'במהלך הבנייה', when: 'בין 3 ל-5 שנים' },
-  delivery: { title: 'מקבלים את הדירות', when: 'בעוד כ-5 שנים' },
+const STAGE: Record<Stage['id'], { title: string; when: string; icon: Icon }> = {
+  signing: { title: 'חותמים עם היזם', when: 'היום', icon: PenNib },
+  approval: { title: 'התכנית לשכונה מאושרת', when: 'בעוד כחצי שנה', icon: SealCheck },
+  developer_payment: { title: 'היזם משלם על הקרקע', when: 'בעוד כשנתיים', icon: HandCoins },
+  permit: { title: 'מקבלים אישור לבנות (היתר בנייה)', when: 'בעוד כ-3 שנים', icon: Stamp },
+  building: { title: 'הבניין נבנה', when: 'בין 3 ל-5 שנים', icon: Crane },
+  delivery: { title: 'מקבלים את הדירות', when: 'בעוד כ-5 שנים', icon: Key },
 };
 
+/** "92% מדירה", "דירה אחת", "2 דירות ועוד 64% מדירה": no decimals of an apartment. */
 function apartmentsText(n: number): string {
-  if (Number.isInteger(n)) return n === 1 ? 'דירה אחת' : `${n.toLocaleString('he-IL')} דירות`;
-  return n < 1 ? `${formatNumber(n)} מדירה` : `${formatNumber(n)} דירות`;
+  const hundredths = Math.round(n * 100);
+  const whole = Math.floor(hundredths / 100);
+  const part = hundredths % 100;
+  const homes = whole === 1 ? 'דירה אחת' : `${whole.toLocaleString('he-IL')} דירות`;
+  if (whole === 0) return part === 0 ? 'פחות מ-1% מדירה' : `${part}% מדירה`;
+  return part === 0 ? homes : `${homes} ועוד ${part}% מדירה`;
 }
+
+/** The Hebrew prefix takes a hyphen before a digit only. */
+const to = (text: string) => (/^\d/.test(text) ? `ל-${text}` : `ל${text}`);
 
 /** Adds up payments of the same kind, in the order they first appear. */
 function byKind(flows: Flow[], direction: Flow['direction']): { kind: FlowKind; amount: number }[] {
   const sums = new Map<FlowKind, number>();
   for (const f of flows) if (f.direction === direction) sums.set(f.kind, (sums.get(f.kind) ?? 0) + f.amount);
   return [...sums].map(([kind, amount]) => ({ kind, amount }));
-}
-
-function Houses({ count }: { count: number }) {
-  if (count <= 0 || count > 12) return null;
-  const whole = Math.floor(count + 1e-9);
-  const part = count - whole;
-  return (
-    <div className="houses" aria-hidden="true">
-      {Array.from({ length: whole }, (_, i) => (
-        <House key={i} size={44} weight="fill" />
-      ))}
-      {part > 1e-6 && (
-        <span className="house-part">
-          <House size={44} weight="regular" />
-          <span style={{ height: `${part * 100}%` }}>
-            <House size={44} weight="fill" />
-          </span>
-        </span>
-      )}
-    </div>
-  );
 }
 
 function Totals({ deal }: { deal: Deal }) {
@@ -193,40 +190,75 @@ function Totals({ deal }: { deal: Deal }) {
 function stageLabel(kind: FlowKind, deal: Deal, stage: Stage['id']): string {
   const split = kind === 'levy' && new Set(deal.flows.filter((f) => f.kind === 'levy').map((f) => f.month)).size > 1;
   if (!split) return FLOW_LABEL[kind];
-  return `${FLOW_LABEL[kind]} ${stage === 'permit' ? 'על הקרקע שבונים עליה' : 'על הקרקע שנמכרת'}`;
+  return `${FLOW_LABEL[kind]} ${stage === 'permit' ? 'על הקרקע שנשארת שלכם' : 'על הקרקע שנמכרת'}`;
 }
 
 function Timeline({ deal, completion }: { deal: Deal; completion?: Combination['completion'] }) {
+  const stages = stagesOf(deal).map((s) => ({ ...s, income: byKind(s.flows, 'in'), costs: byKind(s.flows, 'out') }));
+  // One scale for every bar, so a longer bar is always a bigger payment.
+  const largest = Math.max(1, ...stages.flatMap((s) => [...s.income, ...s.costs].map((f) => f.amount)));
+  const row = (kind: FlowKind, amount: number, direction: Flow['direction'], stage: Stage['id']) => (
+    <span className={`payment payment-${direction}`} key={direction + kind}>
+      <span className="payment-text">
+        {direction === 'in' ? 'מקבלים' : 'משלמים'} <b>{formatMoney(amount)}</b> · {stageLabel(kind, deal, stage)}
+      </span>
+      <span className="payment-bar" aria-hidden="true">
+        <span style={{ width: `${Math.max(1.5, (amount / largest) * 100)}%` }} />
+      </span>
+    </span>
+  );
   return (
     <section className="block">
       <h3>מתי זה קורה</h3>
+      <p className="legend" aria-hidden="true">
+        <span>
+          <i className="key key-in" /> מקבלים
+        </span>
+        <span>
+          <i className="key key-out" /> משלמים
+        </span>
+      </p>
       <ol className="timeline">
-        {stagesOf(deal).map((s) => (
-          <li key={s.id}>
-            <span className="when">{STAGE[s.id].when}</span>
-            <strong>{STAGE[s.id].title}</strong>
-            {s.flows.length === 0 && s.id !== 'delivery' && <span className="stage-line">אין תשלום בשלב הזה</span>}
-            {byKind(s.flows, 'in').map((f) => (
-              <span className="stage-line money-in" key={f.kind}>
-                מקבלים {formatMoney(f.amount)} · {FLOW_LABEL[f.kind]}
+        {stages.map((s) => {
+          const StageIcon = STAGE[s.id].icon;
+          return (
+            <li key={s.id}>
+              <span className="stage-icon" aria-hidden="true">
+                <StageIcon size={22} weight="duotone" />
               </span>
-            ))}
-            {byKind(s.flows, 'out').map((f) => (
-              <span className="stage-line" key={f.kind}>
-                משלמים {formatMoney(f.amount)} · {stageLabel(f.kind, deal, s.id)}
-              </span>
-            ))}
-            {s.id === 'delivery' && <span className="stage-line money-in">מקבלים {apartmentsText(deal.apartments)}</span>}
-            {s.id === 'delivery' && completion && (
-              <span className="stage-line">
-                אם תבחרו להשלים ל{apartmentsText(completion.apartments)}: משלמים ליזם עוד {formatMoney(completion.cost)}
-              </span>
-            )}
-          </li>
-        ))}
+              <span className="when">{STAGE[s.id].when}</span>
+              <strong>{STAGE[s.id].title}</strong>
+              {s.flows.length === 0 && s.id !== 'delivery' && <span className="stage-line">אין תשלום בשלב הזה</span>}
+              {s.income.map((f) => row(f.kind, f.amount, 'in', s.id))}
+              {s.costs.map((f) => row(f.kind, f.amount, 'out', s.id))}
+              {s.id === 'delivery' && (
+                <span className="stage-line stage-home">
+                  <Houses count={deal.apartments} size={26} /> מקבלים {apartmentsText(deal.apartments)}
+                </span>
+              )}
+              {s.id === 'delivery' && completion && (
+                <span className="stage-line">
+                  אם תבחרו להשלים {to(apartmentsText(completion.apartments))}: משלמים ליזם עוד {formatMoney(completion.cost)}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ol>
     </section>
   );
+}
+
+/** What becomes of the apartments that can be built on the land. */
+function sharesOf(deal: Deal, rights: number): Share[] {
+  const others = rights - deal.apartments;
+  const shares: Share[] = [];
+  if (deal.apartments > 0) shares.push({ tone: 'mine', title: 'שלכם', count: deal.apartments, text: apartmentsText(deal.apartments) });
+  if (others > 1e-6) {
+    const text = { combination: 'זה התשלום שלו על הבנייה', cash: 'הוא קנה מכם את כל הקרקע', services: 'הוא קונה מכם את מה שנשאר' }[deal.id];
+    shares.push({ tone: 'dev', title: 'של היזם', count: others, text: `${apartmentsText(others)}. ${text}` });
+  }
+  return shares;
 }
 
 function CombinationNotes({ deal }: { deal: Combination }) {
@@ -235,28 +267,19 @@ function CombinationNotes({ deal }: { deal: Combination }) {
       {deal.completion && (
         <section className="block note">
           <h3>
-            <House size={22} weight="duotone" aria-hidden="true" /> איך מגיעים ל{apartmentsText(deal.completion.apartments)}?
+            <House size={22} weight="duotone" aria-hidden="true" /> איך מגיעים {to(apartmentsText(deal.completion.apartments))}?
           </h3>
           <p>
-            משלמים ליזם על החלק שחסר: <strong>כ-{formatMoney(deal.completion.cost)}</strong>, לפי מחיר השוק, בתשלום אחד במסירה. אתם מקבלים דירה ששווה יותר באותו סכום,
-            ולכן השורה התחתונה לא משתנה.
+            משלמים ליזם על החלק שחסר: <strong>בערך {formatMoney(deal.completion.cost)}</strong>, בתשלום אחד, כשמקבלים את הדירה.
           </p>
-          <p>בלי להשלים, נשארים שותפים בחלק מדירה. קשה למכור חלק כזה, והוא שווה בפועל פחות.</p>
+          <p>אם לא משלימים, הדירה משותפת לכם ולאנשים אחרים, וקשה יותר למכור את החלק שלכם.</p>
         </section>
       )}
-      <section className="block note">
-        <h3>
-          <Info size={22} weight="duotone" aria-hidden="true" /> מה חשוב לדעת
-        </h3>
-        <p>
-          הנחנו שתקבלו {pct(A.combinationShare)} מהדירות שאפשר לבנות על הזכויות שלכם, ושכל המסים עליכם (״עסקת ברוטו״). יש יזמים שמשלמים חלק מהמסים, ובתמורה נותנים אחוז נמוך יותר.
-        </p>
-      </section>
     </>
   );
 }
 
-function ServicesNotes({ deal, rights }: { deal: Services; rights: number }) {
+function ServicesNotes({ deal }: { deal: Services }) {
   return (
     <>
       <section className="block note note-strong" id="reality" data-testid="reality">
@@ -264,49 +287,35 @@ function ServicesNotes({ deal, rights }: { deal: Services; rights: number }) {
           <Scales size={22} weight="duotone" aria-hidden="true" /> ומה יקרה במציאות?
         </h3>
         <p>
-          <strong>{apartmentsText(deal.apartments)} — זה המקסימום שהקרקע שלכם מאפשרת. סביר שהיזם יציע פחות.</strong>
+          <strong>{apartmentsText(deal.apartments)} — זה הכי הרבה שאפשר לבנות על הקרקע שלכם. סביר שהיזם יסכים לפחות.</strong>
         </p>
+        <div className="reality">
+          <Tower cells={A.lot.units} highlight={QUOTA_APARTMENTS} label={`כ-${QUOTA_APARTMENTS} מתוך ${A.lot.units} דירות `} note="לכל בעלי הקרקע ביחד" />
+          <dl className="versus">
+            <div>
+              <dt>הכי הרבה שאפשר</dt>
+              <dd>
+                <Houses count={deal.apartments} />
+                {apartmentsText(deal.apartments)}
+              </dd>
+            </div>
+            <div>
+              <dt>אם כל בעלי הקרקע מתחלקים שווה בשווה</dt>
+              <dd>
+                <Houses count={deal.equalQuotaShare} />
+                בערך {apartmentsText(deal.equalQuotaShare)}
+              </dd>
+            </div>
+          </dl>
+        </div>
         <ul>
-          <li>יזם מרוויח יותר מדירות שהוא מוכר בעצמו, ולכן הוא מעדיף קומבינציה.</li>
-          <li>
-            אנחנו מעריכים שיזם יקצה לשירותי בנייה רק כרבע מהבניין: בערך {QUOTA_APARTMENTS} מתוך {A.lot.units} דירות, לכל בעלי הקרקע יחד.
-          </li>
-          <li>
-            אם הדירות האלה יתחלקו שווה בשווה לפי גודל הקרקע, החלק שלכם יהיה כ-{apartmentsText(deal.equalQuotaShare)}. מי שיסגור מוקדם או ינהל משא ומתן טוב יוכל לקבל יותר,
-            ואחרים יקבלו פחות.
-          </li>
-          <li>על שאר הקרקע היזם כנראה יציע קומבינציה או מזומן.</li>
+          <li>היזם מרוויח יותר מדירות שהוא מוכר בעצמו. לכן הוא יסכים לבנות ככה רק חלק קטן מהבניין.</li>
+          <li>אנחנו מעריכים שזה יהיה בערך רבע מהדירות, והן יתחלקו בין כל בעלי הקרקע.</li>
+          <li>על שאר הקרקע שלכם הוא כנראה יציע קומבינציה או מזומן.</li>
         </ul>
-        <p>ההקצאה היא הערכה שלנו. אף יזם עוד לא התחייב אליה.</p>
-      </section>
-      <section className="block note">
-        <h3>
-          <Bank size={22} weight="duotone" aria-hidden="true" /> מה חשוב לדעת
-        </h3>
-        {deal.rightsSold > 1e-6 && (
-          <p>
-            הקרקע שלכם שווה {formatNumber(rights)} דירות. אחרי {apartmentsText(deal.apartments)} נשארות זכויות ל-{formatNumber(deal.rightsSold)} מדירה, והנחנו שתמכרו אותן ליזם.
-          </p>
-        )}
-        <p>
-          כדאי לשמור בצד עוד כ-{formatMoney(deal.reserve)} להפתעות בבנייה. זה לא תשלום: אם לא תצטרכו את הכסף, הוא נשאר אצלכם.
-        </p>
+        <p>זו הערכה שלנו. אף יזם עוד לא התחייב לזה.</p>
       </section>
     </>
-  );
-}
-
-function CashNotes() {
-  return (
-    <section className="block note">
-      <h3>
-        <Info size={22} weight="duotone" aria-hidden="true" /> מה חשוב לדעת
-      </h3>
-      <p>
-        המחיר, {formatMoneyExact(A.developerPricePerSqm)} למ״ר, הוא רק דוגמה. אין כרגע הצעה כזו מיזם, והמחיר האמיתי יכול להיות גבוה או נמוך יותר. הנחנו שהיזם משלם רק אחרי שהתכנית מאושרת.
-      </p>
-      <p>שימו לב: מס השבח מגיע כבר בחתימה, לפני הכסף מהיזם. כדאי לבקש ממנו מקדמה שתכסה אותו.</p>
-    </section>
   );
 }
 
@@ -322,9 +331,9 @@ function Result({ id, area }: { id: DealId; area: number }) {
       <section className="card result" aria-labelledby="result-title">
         <h2 id="result-title">{option.title}: אין מספיק קרקע לדירה שלמה</h2>
         <p>
-          כדי לבנות דירה שלמה של {A.apartment.sizeSqm} מ״ר צריך לפחות {formatNumber(Math.ceil(AREA_FOR_ONE_APARTMENT))} מ״ר קרקע. הזכויות שלכם מספיקות ל-{formatNumber(rights)} מדירה.
+          כדי לבנות דירה שלמה של {A.apartment.sizeSqm} מ״ר צריך לפחות {formatNumber(Math.ceil(AREA_FOR_ONE_APARTMENT))} מ״ר קרקע. הקרקע שלכם מספיקה {to(apartmentsText(rights))}.
         </p>
-        <p>אפשר להתחבר עם בעלי קרקע אחרים, לקנות מהם זכויות, או לבדוק למעלה קומבינציה או מזומן.</p>
+        <p>אפשר להתחבר עם בעלי קרקע אחרים, או לבדוק למעלה קומבינציה או מזומן.</p>
       </section>
     );
   }
@@ -337,14 +346,49 @@ function Result({ id, area }: { id: DealId; area: number }) {
             {deal.apartments > 0 ? (services ? `עד ${apartmentsText(deal.apartments)}` : apartmentsText(deal.apartments)) : `כ-${formatShort(deal.bottomLine)} ביד`}
           </p>
         </div>
-        <Houses count={deal.apartments} />
+        <DealScene id={id} />
       </div>
       {services && <ServicesReality />}
-      <Totals deal={deal} />
+      {id === 'cash' && <p className="reality-line">לפי מחיר לדוגמה. ההצעה שתקבלו מיזם יכולה להיות גבוהה או נמוכה יותר.</p>}
+      <section className="block meaning">
+        <h3>מה זה אומר?</h3>
+        {option.meaning.map((m) => (
+          <p key={m}>{m}</p>
+        ))}
+        <ul>
+          <li>
+            <ThumbsUp size={22} weight="duotone" className="pro" aria-hidden="true" />
+            <span>
+              <strong>היתרון:</strong> {option.pros}
+            </span>
+          </li>
+          <li>
+            <WarningCircle size={22} weight="duotone" className="con" aria-hidden="true" />
+            <span>
+              <strong>החיסרון:</strong> {option.cons}
+            </span>
+          </li>
+        </ul>
+      </section>
+      <section className="block">
+        <h3>מי מקבל את הדירות?</h3>
+        <p className="lead">על הקרקע שלכם אפשר לבנות בערך {apartmentsText(rights)}. ככה זה מתחלק:</p>
+        <RightsSplit shares={sharesOf(deal, rights)} />
+      </section>
+      <section className="block">
+        <h3>לאן הולך הכסף?</h3>
+        <MoneyBar split={moneySplit(deal)} />
+      </section>
       {combination && <CombinationNotes deal={combination} />}
-      {services && <ServicesNotes deal={services} rights={rights} />}
-      {id === 'cash' && <CashNotes />}
+      {services && <ServicesNotes deal={services} />}
       <Timeline deal={deal} completion={combination?.completion} />
+      <details className="breakdown">
+        <summary>
+          כל המספרים, שורה אחר שורה
+          <CaretDown size={20} aria-hidden="true" />
+        </summary>
+        <Totals deal={deal} />
+      </details>
     </section>
   );
 }
@@ -353,7 +397,7 @@ function Result({ id, area }: { id: DealId; area: number }) {
 function ServicesReality() {
   return (
     <p className="reality-line">
-      זה המקסימום שהקרקע מאפשרת. <a href="#reality">סביר שהיזם יציע פחות — הסבר למטה</a>
+      זה הכי הרבה שאפשר. <a href="#reality">סביר שהיזם יסכים לפחות. למה?</a>
     </p>
   );
 }
@@ -363,14 +407,13 @@ function Assumptions() {
   const rows: [string, string][] = [
     ['המגרש שלפיו חישבנו', `מגרש ${A.lot.id} (${A.lot.units} דירות). במגרשים 150 ו-153 המספרים קרובים, אבל לא זהים.`],
     ['גודל דירה ומחיר', `${A.apartment.sizeSqm} מ״ר, ${formatMoneyExact(A.apartment.pricePerSqm)} למ״ר`],
-    ['אחוז קומבינציה', pct(A.combinationShare)],
-    ['מחיר קרקע במזומן', `${formatMoneyExact(A.developerPricePerSqm)} למ״ר קרקע — דוגמה, לא הצעה`],
+    ['החלק שלכם בקומבינציה', `${pct(A.combinationShare)} מהדירות`],
+    ['מחיר קרקע במזומן', `${formatMoneyExact(A.developerPricePerSqm)} למ״ר קרקע — מחיר לדוגמה, לא הצעה`],
     ['עלות בנייה', `${formatMoneyExact(c.costPerSqm)} למ״ר, ועוד ${pct(c.developerProfit)} רווח ליזם ומע״מ ${pct(A.tax.vat)}`],
     ['דירות לשירותי בנייה', `כ-${pct(A.servicesQuota)} מהבניין`],
-    ['היטל השבחה', `${pct(A.tax.levy)} מעליית השווי, לפי טבלאות ההקצאה`],
+    ['היטל השבחה', `${pct(A.tax.levy)} מעליית שווי הקרקע, לפי הטבלאות הרשמיות של התכנית`],
     ['מס שבח', `${pct(A.tax.capitalGains)} מהרווח. לא הורדנו את המחיר ששילמתם על הקרקע, ולכן המס האמיתי יכול להיות נמוך יותר. משלמים אותו כשחותמים עם היזם, רק על החלק שנמכר לו.`],
     ['מס רכישה', 'לא כלול בחישוב'],
-    ['ריבית', 'לא כלולה. אם תצטרכו הלוואה, היא תעלה עוד כסף.'],
     ['עיגול', 'הסכומים מעוגלים לאלף שקלים, ולכן ייתכן הפרש קטן בסכומים.'],
     ['לוח זמנים', 'אישור התכנית בעוד כחצי שנה, היתר בעוד כ-3 שנים, מסירה בעוד כ-5 שנים'],
   ];
@@ -398,10 +441,20 @@ export default function App() {
   const inputId = useId();
   const errorId = useId();
   const { area, error } = parseArea(areaText);
+  // On a phone the result opens below the cards: a tap brings it into view (the keyboard never moves the page).
+  const byTouch = useRef(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!chosen || !byTouch.current || !window.matchMedia('(max-width: 760px)').matches) return;
+    byTouch.current = false;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    resultRef.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }, [chosen]);
 
   return (
     <div className="app">
       <header>
+        <HeroScene />
         <h1>מה אפשר לקבל על הקרקע שלכם?</h1>
         <p>מתחם 13, חדרה · גוש 10027 חלקה 33</p>
       </header>
@@ -440,12 +493,19 @@ export default function App() {
               {error}
             </p>
           ) : (
-            <p className="rights">
-              לפי טבלת החלוקה של התכנית, הקרקע שלכם שווה זכויות לבניית <strong>כ-{apartmentsText(Number(landOf(area!).rights.toFixed(2)))}</strong> של {A.apartment.sizeSqm} מ״ר. כמה מהן יהיו שלכם
-              — תלוי בעסקה.
+            <div className="rights">
+            <Tower
+              cells={A.lot.units}
+              highlight={landOf(area!).rights}
+              label={`החלק שלכם בבניין: ${apartmentsText(landOf(area!).rights)}`}
+              note="איור בלבד, לא מיקום של דירה אמיתית"
+            />
+            <p>
+              על הקרקע שלכם אפשר לבנות בערך <strong>{apartmentsText(landOf(area!).rights)}</strong>. לא כולן יהיו שלכם: זה תלוי במה שתסכמו עם היזם.
             </p>
+            </div>
           )}
-          <p className="hint">השטח מופיע בנסח הטאבו או בהסכם הקנייה.</p>
+          <p className="hint">לא בטוחים? המספר כתוב בחוזה הקנייה או במסמך הרישום של הקרקע (נסח טאבו).</p>
         </section>
 
         <section className="card">
@@ -454,30 +514,26 @@ export default function App() {
               <span className="step" aria-hidden="true">
                 2
               </span>
-              מה תרצו לבדוק?
+              מה תרצו לעשות עם הקרקע?
             </legend>
+            <p className="lead">יזם הוא חברה שבונה בניינים ומוכרת דירות. אלה שלוש הדרכים לעשות איתו עסקה:</p>
             <div className="options">
-              {OPTIONS.map(({ id, title, icon: Icon, short, pros, cons }) => (
-                <label key={id} className={`option ${chosen === id ? 'option-on' : ''}`}>
-                  <input type="radio" name="deal" value={id} checked={chosen === id} onChange={() => setChosen(id)} />
+              {OPTIONS.map(({ id, title, icon: Icon, short }) => (
+                <label key={id} className={`option ${chosen === id ? 'option-on' : ''}`} onPointerDown={() => (byTouch.current = true)} onKeyDown={() => (byTouch.current = false)}>
+                  <DealScene id={id} />
                   <span className="option-title">
                     <Icon size={30} weight="duotone" aria-hidden="true" />
                     {title}
+                    <input type="radio" name="deal" value={id} checked={chosen === id} onChange={() => setChosen(id)} />
                   </span>
                   <span>{short}</span>
-                  <span className="option-point">
-                    <strong>היתרון:</strong> {pros}
-                  </span>
-                  <span className="option-point">
-                    <strong>החיסרון:</strong> {cons}
-                  </span>
                 </label>
               ))}
             </div>
           </fieldset>
         </section>
 
-        {chosen && area !== null && <Result id={chosen} area={area} />}
+        <div ref={resultRef}>{chosen && area !== null && <Result id={chosen} area={area} />}</div>
         <Assumptions />
       </main>
 

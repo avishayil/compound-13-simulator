@@ -24,7 +24,10 @@ npm run build && npm run test:e2e   # CHROMIUM=/path/to/chromium to use an insta
 
 - `src/assumptions.ts` – every assumed number, in one place. Fixed for now; users cannot change them.
 - `src/calc.ts` – the calculation. The only input is the area.
-- `src/App.tsx` – the page.
+- `src/App.tsx` – the page. `src/visuals.tsx` – the pictures and charts (plain SVG and HTML).
+
+Written for people with no background in real estate: everyday words, the professional term in brackets, no financing and
+no recommendation. The detailed numbers and the assumptions are closed until the user opens them.
 
 The assumptions come from the [full simulator](https://github.com/avishayil/10027-33), and `tests/calc.test.ts` checks the
 amounts against its results. Intentional differences:
