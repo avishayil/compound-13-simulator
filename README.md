@@ -1,0 +1,42 @@
+# מתחם 13 – מה אפשר לקבל על הקרקע?
+
+סימולטור פשוט לבעלי קרקע בגוש 10027 חלקה 33, חדרה (תכנית 302-1306018, מתחם 13).
+כותבים כמה מ״ר יש לכם, בוחרים אפשרות, ורואים מה מקבלים, מה משלמים ומתי:
+
+- **קומבינציה** – נותנים ליזם את הקרקע ומקבלים חלק מהדירות.
+- **מזומן** – מוכרים את הקרקע ליזם.
+- **שירותי בנייה** – משלמים ליזם שיבנה לכם דירות על הקרקע שלכם. מוצג המקסימום שהקרקע מאפשרת, עם הסבר מה סביר שיקרה בפועל.
+
+> **הערכות בלבד.** זו לא שומה ולא ייעוץ משפטי, ייעוץ מס או ייעוץ השקעות, והחישוב טרם נבדק ע״י אנשי מקצוע. מחיר הקרקע (₪6,900 למ״ר) הוא דוגמה, לא הצעה.
+
+הכול מחושב בדפדפן. שום נתון לא נשמר ולא נשלח.
+
+## Development
+
+Node.js 22 or later.
+
+```bash
+npm install
+npm run dev
+npm run typecheck && npm run lint && npm test
+npm run build && npm run test:e2e   # CHROMIUM=/path/to/chromium to use an installed browser
+```
+
+- `src/assumptions.ts` – every assumed number, in one place. Fixed for now; users cannot change them.
+- `src/calc.ts` – the calculation. The only input is the area.
+- `src/App.tsx` – the page.
+
+The assumptions come from the [full simulator](https://github.com/avishayil/10027-33), and `tests/calc.test.ts` checks the
+amounts against its results. Intentional differences:
+
+- **No purchase tax** on completing a combination to a whole apartment.
+- **One completion payment**, at delivery (the full simulator splits it in two).
+- **Capital-gains tax in a combination is due at signing**, not at plan approval.
+- **Construction services are not capped** at one apartment per owner.
+- The bottom line is a simple sum: no interest, no discounting, and a part of an apartment counts at its full value.
+
+Every push to `main` runs the checks and deploys to GitHub Pages (Settings → Pages → Source: GitHub Actions).
+
+## רישיון
+
+© 2026 [אבישי בר (Avishay Bar)](https://avishay.co.il). כל הזכויות שמורות – ראו [LICENSE](LICENSE).
