@@ -42,9 +42,8 @@ export const A = {
   servicesQuota: 0.25,
   tax: { levy: 0.5, capitalGains: 0.25, vat: 0.18 },
   /**
-   * Months from signing. In a combination the capital-gains tax is due at signing — the general rule (a deferral to
-   * plan approval exists under conditions, and is not assumed). A payment to complete an apartment is made once, at
-   * delivery.
+   * Months from signing. Capital-gains tax is due when the deal with the developer is signed, only on the part sold to
+   * the developer (owner decision). A payment to complete an apartment is made once, at delivery.
    */
-  timeline: { signing: 0, combinationGainsTax: 0, approval: 6, developerPayment: 24, permit: 36, delivery: 60 },
+  timeline: { signing: 0, approval: 6, developerPayment: 24, permit: 36, delivery: 60 },
 } as const;

@@ -68,6 +68,7 @@ try {
 
     await page.getByRole('radio', { name: /מזומן/ }).check();
     assert.match(await headline.innerText(), /654 אלף/);
+    assert.match(await stage('חותמים עם היזם').innerText(), /218,000.*מס שבח/);
     await check('cash');
 
     await page.getByRole('radio', { name: /שירותי בנייה/ }).check();

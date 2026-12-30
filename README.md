@@ -31,7 +31,7 @@ amounts against its results. Intentional differences:
 
 - **No purchase tax** on completing a combination to a whole apartment.
 - **One completion payment**, at delivery (the full simulator splits it in two).
-- **Capital-gains tax in a combination is due at signing**, not at plan approval.
+- **Capital-gains tax is due when the deal with the developer is signed**, only on the part sold to the developer.
 - **Construction services are not capped** at one apartment per owner.
 - The bottom line is a simple sum: no interest, no discounting, and a part of an apartment counts at its full value.
 

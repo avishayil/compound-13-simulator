@@ -47,7 +47,7 @@ describe.each(REFERENCE)('$area m² matches the full simulator', ({ area, cash, 
     const d = combinationDeal(area);
     near(paid(d, 'levy', 36), combination.levy);
     near(paid(d, 'services_vat', 36), combination.vat);
-    near(paid(d, 'capital_gains', 0), combination.gains); // at signing; the full simulator defers it to plan approval
+    near(paid(d, 'capital_gains', 0), combination.gains);
   });
 
   it('construction services', () => {
@@ -64,6 +64,16 @@ describe.each(REFERENCE)('$area m² matches the full simulator', ({ area, cash, 
 });
 
 describe('the deals', () => {
+  it('capital-gains tax is due at signing in every deal (the full simulator has it later)', () => {
+    for (const d of [cashDeal(167), combinationDeal(167), servicesDeal(167)!]) {
+      const months = d.flows.filter((f) => f.kind === 'capital_gains').map((f) => f.month);
+      expect(months).toEqual([0]);
+    }
+    // Only on the part sold: 0.64 of 2.64 in construction services, against all of it in a cash deal.
+    const part = servicesDeal(167)!.rightsSold / landOf(167).rights;
+    expect(paid(servicesDeal(167)!, 'capital_gains')).toBeCloseTo(paid(cashDeal(167), 'capital_gains') * part, 4);
+  });
+
   const areas = [1, 40, 63, 64, 83.5, 167, 334, 500, 1234.5, MAX_AREA];
 
   it('every stage adds up to the totals', () => {

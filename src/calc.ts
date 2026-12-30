@@ -85,7 +85,7 @@ function deal(id: DealId, apartments: number, flows: Flow[]): Deal {
   return { id, apartments, apartmentsValue, flows, received, paid, bottomLine: apartmentsValue + received - paid };
 }
 
-/** Selling part of the land to the developer: the price, less costs, levy and capital-gains tax on that part. */
+/** Selling part of the land to the developer: the price, less costs and levy, and the capital-gains tax on that part. */
 function saleFlows(land: Land, part: number): Flow[] {
   if (part <= EPS) return [];
   const month = A.timeline.developerPayment;
@@ -96,7 +96,7 @@ function saleFlows(land: Land, part: number): Flow[] {
     { kind: 'sale', month, amount: price, direction: 'in' },
     { kind: 'sale_costs', month, amount: costs, direction: 'out' },
     { kind: 'levy', month, amount: levy, direction: 'out' },
-    { kind: 'capital_gains', month, amount: Math.max(0, price - costs - levy) * A.tax.capitalGains, direction: 'out' },
+    { kind: 'capital_gains', month: A.timeline.signing, amount: Math.max(0, price - costs - levy) * A.tax.capitalGains, direction: 'out' },
   ];
 }
 
@@ -111,7 +111,7 @@ export function combinationDeal(areaSqm: number): Combination {
   // For tax purposes the owner is paid with the building of their apartments.
   const services = apartments * BUILD_PRICE;
   const flows: Flow[] = [
-    { kind: 'capital_gains', month: A.timeline.combinationGainsTax, amount: Math.max(0, services - land.levy * (1 - share)) * A.tax.capitalGains, direction: 'out' },
+    { kind: 'capital_gains', month: A.timeline.signing, amount: Math.max(0, services - land.levy * (1 - share)) * A.tax.capitalGains, direction: 'out' },
     { kind: 'levy', month: A.timeline.permit, amount: land.levy, direction: 'out' },
     { kind: 'services_vat', month: A.timeline.permit, amount: services * A.tax.vat, direction: 'out' },
   ];
