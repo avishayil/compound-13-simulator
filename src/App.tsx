@@ -97,7 +97,7 @@ function flowNote(kind: FlowKind, deal: Deal, p: Params): string {
     case 'services_vat':
       return `${pct(p.vat)}. היזם בונה לכם דירה, ועל עבודת הבנייה יש מע״מ.`;
     case 'construction':
-      return `${formatMoneyExact(p.buildCost)} למ״ר, ועוד רווח קבלני ומע״מ. לקחנו בחשבון שהמחירים יעלו כל שנה ב-${pct(p.indexation)}.`;
+      return `${formatMoneyExact(p.buildCost)} למ״ר דירה, כולל רווח הקבלן, ועוד מע״מ. לקחנו בחשבון שהמחירים יעלו כל שנה ב-${pct(p.indexation)}.`;
   }
 }
 

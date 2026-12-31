@@ -67,9 +67,9 @@ try {
     assert.equal(await page.locator('details[open]').count(), 0);
     await check('combination-closed');
     await page.getByText('איך חישבנו את התשלומים?').click();
-    assert.match(await page.getByTestId('paid').innerText(), /442,000/);
+    assert.match(await page.getByTestId('paid').innerText(), /543,000/);
     const stage = (title) => page.getByRole('listitem').filter({ hasText: title });
-    assert.match(await stage('חותמים על הסכם').innerText(), /130,000.*השבחה.*שנמכרת[^]*115,000.*מס שבח/);
+    assert.match(await stage('חותמים על הסכם').innerText(), /130,000.*השבחה.*שנמכרת[^]*174,000.*מס שבח/);
     assert.match(await stage('מקבלים אישור לבנות').innerText(), /70,000.*השבחה.*שנשארת/);
     assert.match(await stage('התכנית לשכונה אושרה').innerText(), /כבר קרה/);
     assert.equal(await page.getByText('אם תבחרו להשלים').count(), 1, 'the completion is one payment');
@@ -91,7 +91,7 @@ try {
     const live = page.getByTestId('live');
     const box = (name) => page.getByRole('textbox', { name, exact: true });
     const slider = (name) => page.getByRole('slider', { name: `${name}, סליידר` });
-    assert.equal(await page.getByRole('slider').count(), 18);
+    assert.equal(await page.getByRole('slider').count(), 17);
     await page.getByRole('radio', { name: /קומבינציה/ }).check();
     await slider('החלק שלכם בדירות').focus();
     for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowUp');

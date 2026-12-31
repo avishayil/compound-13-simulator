@@ -66,8 +66,7 @@ function groupsOf(p: Params, area: number): { title: string; icon: Icon; fields:
       title: 'מחיר הבנייה',
       icon: Crane,
       fields: [
-        { key: 'buildCost', label: 'עלות בנייה', unit: SHEKEL_PER_SQM, help: 'לפני רווח קבלני ומע״מ.' },
-        { key: 'developerProfit', label: 'רווח קבלני על הבנייה', unit: '%' },
+        { key: 'buildCost', label: 'מחיר הבנייה', unit: SHEKEL_PER_SQM, help: 'למ״ר דירה, כולל רווח הקבלן והחלק שלכם בשטחים המשותפים ובחניון. לפני מע״מ. המספר שלנו מבוסס על סקר לשכת שמאי המקרקעין, יוני 2026.' },
         { key: 'indexation', label: 'עליית מחירי הבנייה', unit: '% בשנה' },
       ],
     },

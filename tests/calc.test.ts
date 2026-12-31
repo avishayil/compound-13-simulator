@@ -5,7 +5,7 @@ import { readParams, slide } from '../src/params';
 
 const AREA_FOR_ONE_APARTMENT = areaForOneApartment(DEFAULT_PARAMS);
 /** The full simulator's terms: its land price and construction cost, the levy of the tables, and an unknown purchase price. */
-const FULL: Params = { ...DEFAULT_PARAMS, levyPerSqm: tableLevyPerSqm('149'), purchasePrice: 0, landPrice: 6_900, buildCost: 11_000 };
+const FULL: Params = { ...DEFAULT_PARAMS, levyPerSqm: tableLevyPerSqm('149'), purchasePrice: 0, landPrice: 6_900, buildCost: 11_000 * 1.175 };
 
 const paid = (d: Deal, kind: FlowKind, month?: number) =>
   d.flows.filter((f) => f.kind === kind && (month === undefined || f.month === month)).reduce((s, f) => s + f.amount, 0);
@@ -126,7 +126,7 @@ describe('taxes', () => {
 
   it('the purchase price, indexed and only for the part sold, lowers the capital-gains tax', () => {
     // Expected values: capitalGainsReserve of the full simulator with a basis of 898 × 167 bought in 2015.
-    near(paid(combinationDeal(167), 'capital_gains'), 114712);
+    near(paid(combinationDeal(167), 'capital_gains'), 173850);
     near(paid(cashDeal(167), 'capital_gains'), 80431);
     near(paid(servicesDeal(167)!, 'capital_gains'), 19440);
     // No gain, no tax.

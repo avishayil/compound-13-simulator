@@ -40,9 +40,12 @@ export const DEFAULTS = {
   /** The plan's appraiser: 714,370 for 167 m² in lot 149 (allocation table). Not an offer. */
   landPrice: 4_280,
   saleCosts: 2,
-  /** Before contractor profit and VAT (owner decision; the full simulator uses 11,000). */
-  buildCost: 6_500,
-  developerProfit: 17.5,
+  /**
+   * What a contractor is paid per m² of apartment, with the contractor's profit, before VAT. From the appraisers' survey
+   * of June 2026 (Sharon, high-rise, turnkey: 6,600 per built m², 3,400 underground, balconies 40%) on lot 149's areas:
+   * (14,269 × 6,600 + 4,770 × 3,400 + 1,530 × 2,640) / 11,209 = 10,209.
+   */
+  buildCost: 10_200,
   indexation: 3,
   servicesQuota: 25,
   /** 200,000 / 167 */
@@ -67,7 +70,6 @@ export const LIMITS: Record<NumberKey, [min: number, max: number]> = {
   landPrice: [0, 200_000],
   saleCosts: [0, 50],
   buildCost: [1_000, 100_000],
-  developerProfit: [0, 100],
   indexation: [0, 20],
   servicesQuota: [1, 100],
   levyPerSqm: [0, 20_000],
@@ -88,8 +90,7 @@ export const SLIDERS: Record<NumberKey, readonly [min: number, max: number, step
   combinationShare: [20, 60, 1],
   landPrice: [2_000, 20_000, 100],
   saleCosts: [0, 10, 0.5],
-  buildCost: [3_000, 15_000, 250],
-  developerProfit: [0, 30, 0.5],
+  buildCost: [5_000, 20_000, 100],
   indexation: [0, 8, 0.5],
   servicesQuota: [5, 100, 5],
   levyPerSqm: [0, 2_500, 50],

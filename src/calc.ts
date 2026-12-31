@@ -69,7 +69,7 @@ const months = (years: number) => Math.round(years * 12);
 export const apartmentValue = (p: Params) => p.apartmentSqm * p.apartmentPrice;
 
 /** Price of building one apartment before VAT and indexation. */
-const buildPrice = (p: Params) => p.apartmentSqm * p.buildCost * (1 + p.developerProfit / 100);
+const buildPrice = (p: Params) => p.apartmentSqm * p.buildCost;
 
 /** The largest area that fits in the lot. */
 export const maxArea = (lot: LotId) => 167 / LOTS[lot].sharePer167;
