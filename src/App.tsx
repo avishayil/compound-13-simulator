@@ -81,7 +81,7 @@ function gainsNote({ gains, id }: Deal, p: Params): string {
     gains.levy > 0 && `היטל ההשבחה (${formatMoney(gains.levy)})`,
     gains.purchase > 0 && `מה ששילמתם על הקרקע, אחרי עליית המדד (${formatMoney(gains.purchase)})`,
   ].filter(Boolean);
-  return `${pct(p.gainsRate)} מהרווח, רק על הקרקע שעוברת ליזם. ${what} (${formatMoney(gains.consideration)})${less.length ? `, פחות ${less.join(', פחות ')}` : ''} = רווח של ${formatMoney(gains.gain)}.`;
+  return `${pct(p.gainsRate)} מהרווח, רק על הקרקע שעוברת ליזם. ${what} (${formatMoney(gains.consideration)})${less.length ? `, פחות ${less.join(', פחות ')}` : ''} = רווח של ${formatMoney(gains.gain)}.${id === 'combination' ? ' המס מחושב לפי שווי הבנייה שתקבלו, כולל רווח קבלני רגיל, ולא לפי שווי הקרקע.' : ''}`;
 }
 
 function flowNote(kind: FlowKind, deal: Deal, p: Params): string {
@@ -97,7 +97,7 @@ function flowNote(kind: FlowKind, deal: Deal, p: Params): string {
     case 'services_vat':
       return `${pct(p.vat)}. היזם בונה לכם דירה, ועל עבודת הבנייה יש מע״מ.`;
     case 'construction':
-      return `${formatMoneyExact(p.buildCost)} למ״ר, ועוד רווח ליזם ומע״מ. לקחנו בחשבון שהמחירים יעלו כל שנה ב-${pct(p.indexation)}.`;
+      return `${formatMoneyExact(p.buildCost)} למ״ר, ועוד רווח קבלני ומע״מ. לקחנו בחשבון שהמחירים יעלו כל שנה ב-${pct(p.indexation)}.`;
   }
 }
 

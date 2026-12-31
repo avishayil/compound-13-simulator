@@ -66,8 +66,8 @@ function groupsOf(p: Params, area: number): { title: string; icon: Icon; fields:
       title: 'מחיר הבנייה',
       icon: Crane,
       fields: [
-        { key: 'buildCost', label: 'עלות בנייה', unit: SHEKEL_PER_SQM, help: 'לפני רווח ליזם ומע״מ.' },
-        { key: 'developerProfit', label: 'רווח ליזם על הבנייה', unit: '%' },
+        { key: 'buildCost', label: 'עלות בנייה', unit: SHEKEL_PER_SQM, help: 'לפני רווח קבלני ומע״מ.' },
+        { key: 'developerProfit', label: 'רווח קבלני על הבנייה', unit: '%' },
         { key: 'indexation', label: 'עליית מחירי הבנייה', unit: '% בשנה' },
       ],
     },
