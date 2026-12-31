@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { A } from '../src/assumptions';
-import { AREA_FOR_ONE_APARTMENT, cashDeal, combinationDeal, landOf, MAX_AREA, moneySplit, parseArea, servicesDeal, stagesOf, type Deal, type FlowKind } from '../src/calc';
+import { DEFAULT_PARAMS, LOT_IDS, type Params } from '../src/assumptions';
+import { areaForOneApartment, cashDeal, combinationDeal, landOf, maxArea, moneySplit, parseArea, servicesDeal, stagesOf, tableLevyPerSqm, type Deal, type FlowKind } from '../src/calc';
+import { readParams, slide } from '../src/params';
+
+const AREA_FOR_ONE_APARTMENT = areaForOneApartment(DEFAULT_PARAMS);
+/** The full simulator's terms: the levy of the tables, and an unknown purchase price. */
+const FULL: Params = { ...DEFAULT_PARAMS, levyPerSqm: tableLevyPerSqm('149'), purchasePrice: 0 };
 
 const paid = (d: Deal, kind: FlowKind, month?: number) =>
   d.flows.filter((f) => f.kind === kind && (month === undefined || f.month === month)).reduce((s, f) => s + f.amount, 0);
@@ -35,7 +40,7 @@ const REFERENCE = [
 
 describe.each(REFERENCE)('$area m² matches the full simulator', ({ area, cash, combination, services }) => {
   it('cash', () => {
-    const d = cashDeal(area);
+    const d = cashDeal(area, FULL);
     near(d.received, cash.sale);
     near(paid(d, 'sale_costs'), cash.costs);
     near(paid(d, 'levy'), cash.levy);
@@ -44,21 +49,21 @@ describe.each(REFERENCE)('$area m² matches the full simulator', ({ area, cash, 
   });
 
   it('combination', () => {
-    const d = combinationDeal(area);
-    near(paid(d, 'levy', 36), combination.levy);
+    const d = combinationDeal(area, FULL);
+    near(paid(d, 'levy'), combination.levy);
     near(paid(d, 'services_vat', 36), combination.vat);
     near(paid(d, 'capital_gains', 0), combination.gains);
   });
 
   it('construction services', () => {
-    const d = servicesDeal(area)!;
+    const d = servicesDeal(area, FULL)!;
     expect(d.apartments).toBe(services.n);
     near(d.received, services.sale);
     near(paid(d, 'sale_costs'), services.costs);
-    near(paid(d, 'levy', 24), services.levySale);
+    near(paid(d, 'levy', 0), services.levySale);
     near(paid(d, 'levy', 36), services.levyPermit);
     near(paid(d, 'capital_gains'), services.gains);
-    A.construction.schedule.forEach((s, i) => near(paid(d, 'construction', s.month), services.installments[i]));
+    [0, 36, 40, 46, 52, 60].forEach((month, i) => near(paid(d, 'construction', month), services.installments[i]));
   });
 });
 
@@ -73,7 +78,7 @@ describe('the deals', () => {
     expect(paid(servicesDeal(167)!, 'capital_gains')).toBeCloseTo(paid(cashDeal(167), 'capital_gains') * part, 4);
   });
 
-  const areas = [1, 40, 63, 64, 83.5, 167, 334, 500, 1234.5, MAX_AREA];
+  const areas = [1, 40, 63, 64, 83.5, 167, 334, 500, 1234.5, maxArea('149')];
 
   it('every stage adds up to the totals', () => {
     for (const a of areas)
@@ -108,8 +113,85 @@ describe('the deals', () => {
     expect(d.completion!.apartments).toBe(1);
     near(d.completion!.cost, 192208);
     // A whole number of apartments needs no completion.
-    const exact = (AREA_FOR_ONE_APARTMENT * 2) / A.combinationShare;
+    const exact = (AREA_FOR_ONE_APARTMENT * 2) / (DEFAULT_PARAMS.combinationShare / 100);
     expect(combinationDeal(exact).completion).toBeNull();
+  });
+});
+
+describe('taxes', () => {
+  it('the levy is split: on the part sold at signing, on the rest at the permit', () => {
+    const d = combinationDeal(167);
+    near(paid(d, 'levy'), 200066);
+    near(paid(d, 'levy', 0), 200066 * 0.65);
+    near(paid(d, 'levy', 36), 200066 * 0.35);
+    near(paid(cashDeal(167), 'levy', 0), 200066);
+  });
+
+  it('the purchase price, indexed and only for the part sold, lowers the capital-gains tax', () => {
+    // Expected values: capitalGainsReserve of the full simulator with a basis of 898 × 167 bought in 2015.
+    near(paid(combinationDeal(167), 'capital_gains'), 236737);
+    near(paid(cashDeal(167), 'capital_gains'), 187628);
+    near(paid(servicesDeal(167)!, 'capital_gains'), 45350);
+    // No gain, no tax.
+    expect(paid(cashDeal(167, { ...DEFAULT_PARAMS, purchasePrice: 10_000 }), 'capital_gains')).toBe(0);
+  });
+
+  it('the levy of the official tables', () => {
+    near(tableLevyPerSqm('149') * 167, 256939);
+  });
+});
+
+describe('changing the assumptions', () => {
+  it('uses what was typed', () => {
+    const { params, errors, changed } = readParams({ combinationShare: '40', apartmentPrice: '30,000' }, '153');
+    expect(errors).toEqual({});
+    expect(changed).toBe(true);
+    expect(params).toEqual({ ...DEFAULT_PARAMS, lot: '153', combinationShare: 40, apartmentPrice: 30_000 });
+    expect(combinationDeal(167).apartments / combinationDeal(167, { ...params, lot: '149' }).apartments).toBeCloseTo(35 / 40, 9);
+    expect(readParams({ combinationShare: '35' }, '149').changed).toBe(false);
+  });
+
+  it('explains mistakes and keeps the default until they are corrected', () => {
+    for (const t of ['', 'abc', '0', '100', '3,5', '-4']) {
+      const { params, errors } = readParams({ combinationShare: t }, '149');
+      expect(errors.combinationShare).toBeTruthy();
+      expect(params).toEqual(DEFAULT_PARAMS);
+    }
+    expect(readParams({ purchaseYear: '2015.5' }, '149').errors.purchaseYear).toBeTruthy();
+    const late = readParams({ permitYears: '7' }, '149');
+    expect(late.errors.deliveryYears).toBeTruthy();
+    expect(late.params).toEqual(DEFAULT_PARAMS);
+  });
+
+  it('sliders keep the times in order instead of making a mistake', () => {
+    for (const [key, max] of [['approvalYears', 5], ['permitYears', 10], ['deliveryYears', 15]] as const)
+      for (let v = key === 'approvalYears' ? 0 : key === 'permitYears' ? 0.5 : 1; v <= max; v += 0.5) {
+        const { params, errors } = readParams(slide(DEFAULT_PARAMS, key, v), '149');
+        expect(errors).toEqual({});
+        expect(params[key]).toBe(v);
+      }
+    expect(slide(DEFAULT_PARAMS, 'landPrice', 7000)).toEqual({ landPrice: '7,000' });
+  });
+
+  it('stays consistent for other lots, times and prices', () => {
+    const variants: Partial<Params>[] = [
+      ...LOT_IDS.map((lot) => ({ lot })),
+      { paymentYears: 0, approvalYears: 0 },
+      { paymentYears: 6, permitYears: 1, deliveryYears: 1.1 },
+      { buildCost: 60_000, vat: 0, gainsRate: 0, saleCosts: 0 },
+      { landPrice: 0 },
+      { apartmentSqm: 70, combinationShare: 60 },
+    ];
+    for (const v of variants) {
+      const p = { ...DEFAULT_PARAMS, ...v };
+      for (const d of [cashDeal(167, p), combinationDeal(167, p), servicesDeal(167, p)!]) {
+        const stages = stagesOf(d, p);
+        expect(stages.flatMap((s) => s.flows)).toHaveLength(d.flows.length);
+        expect(stages.map((s) => s.month)).toEqual(stages.map((s) => s.month).sort((a, b) => a - b));
+        expect(d.bottomLine).toBeCloseTo(d.apartmentsValue + d.received - d.paid, 4);
+        for (const s of stages) for (const f of s.flows) if (s.id !== 'building') expect(f.month).toBe(s.month);
+      }
+    }
   });
 });
 

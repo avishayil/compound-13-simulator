@@ -29,14 +29,16 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 
 try {
-  for (const width of [360, 768, 1280]) {
+  // Each width has its own browser context, so they run side by side.
+  const run = async (width) => {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     const page = await context.newPage();
     const problems = [];
     const requests = [];
     page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
     page.on('pageerror', (e) => problems.push(String(e)));
-    page.on('request', (r) => requests.push(r.url()));
+    // The browser asks for the page's icon on its own, sometimes late.
+    page.on('request', (r) => r.url() !== `${origin}${base}favicon.svg` && requests.push(r.url()));
     await page.goto(origin + base, { waitUntil: 'networkidle' });
     assert.ok(requests.every((u) => u.startsWith(origin)), 'a request left the site');
     requests.length = 0;
@@ -58,7 +60,7 @@ try {
 
     // Keyboard: Tab from the area through the presets to the options, then choose with Space and the arrows.
     await area.focus();
-    for (let i = 0; i < 5; i += 1) await page.keyboard.press('Tab');
+    for (let i = 0; i < 6; i += 1) await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
     assert.match(await headline.innerText(), /92% מדירה/);
     // The numbers and the assumptions stay closed until asked for.
@@ -66,17 +68,18 @@ try {
     assert.equal(await page.locator('details[open]').count(), 0);
     await check('combination-closed');
     await page.getByText('כל המספרים, שורה אחר שורה').click();
-    assert.match(await page.getByTestId('bottom-line').innerText(), /1,580,000/);
+    assert.match(await page.getByTestId('bottom-line').innerText(), /1,656,000/);
     const stage = (title) => page.getByRole('listitem').filter({ hasText: title });
-    assert.match(await stage('חותמים עם היזם').innerText(), /מס שבח/);
+    assert.match(await stage('חותמים עם היזם').innerText(), /130,000.*השבחה.*שנמכרת[^]*237,000.*מס שבח/);
+    assert.match(await stage('מקבלים אישור לבנות').innerText(), /70,000.*השבחה.*שנשארת/);
     assert.doesNotMatch(await stage('התכנית לשכונה מאושרת').innerText(), /מס/);
     assert.equal(await page.getByText('אם תבחרו להשלים').count(), 1, 'the completion is one payment');
-    assert.match(await money.innerText(), /נשאר לכם[^]*1\.58 מיליון[^]*68%[^]*מסים והוצאות[^]*32%/);
+    assert.match(await money.innerText(), /נשאר לכם[^]*1\.66 מיליון[^]*72%[^]*מסים והוצאות[^]*28%/);
     await check('combination');
 
     await page.getByRole('radio', { name: /מזומן/ }).check();
-    assert.match(await headline.innerText(), /654 אלף/);
-    assert.match(await stage('חותמים עם היזם').innerText(), /218,000.*מס שבח/);
+    assert.match(await headline.innerText(), /742 אלף/);
+    assert.match(await stage('חותמים עם היזם').innerText(), /188,000.*מס שבח/);
     await check('cash');
 
     await page.getByRole('radio', { name: /שירותי בנייה/ }).check();
@@ -84,8 +87,39 @@ try {
     assert.match(await page.getByTestId('reality').innerText(), /25 מתוך 102/);
     assert.match(await money.innerText(), /תשלום על הבנייה[^]*3\.39 מיליון/);
     assert.equal(await page.getByRole('img', { name: /כ-25 מתוך 102/ }).count(), 1);
-    await page.getByText('על מה מבוסס החישוב?').click();
+    await page.locator('.assumptions summary').click();
     await check('services');
+
+    // Every assumption can be changed, by slider or by typing, and the result follows at once.
+    const live = page.getByTestId('live');
+    const box = (name) => page.getByRole('textbox', { name, exact: true });
+    const slider = (name) => page.getByRole('slider', { name: `${name}, סליידר` });
+    assert.equal(await page.getByRole('slider').count(), 19);
+    await page.getByRole('radio', { name: /קומבינציה/ }).check();
+    await slider('החלק שלכם בדירות').focus();
+    for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowUp');
+    assert.equal(await box('החלק שלכם בדירות').inputValue(), '40');
+    assert.match(await headline.innerText(), /דירה אחת ועוד 5% מדירה/);
+    assert.match(await live.innerText(), /דירה אחת ועוד 5% מדירה/);
+    assert.ok(await live.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), 'the live result is in view');
+    await box('מחיר דירה חדשה').fill('30,000');
+    await page.getByRole('radio', { name: /מגרש 153/ }).check();
+    await slider('אישור לבנות').fill('6');
+    assert.equal(await box('מקבלים את הדירות').inputValue(), '6.5');
+    await box('מע״מ').fill('abc');
+    assert.match(await page.locator('.field .error').innerText(), /בינתיים חישבנו לפי 18/);
+    await check('changed');
+    await page.getByRole('button', { name: /החלק שלכם בדירות: חזרה/ }).click();
+    assert.equal(await box('החלק שלכם בדירות').inputValue(), '35');
+    await page.getByRole('button', { name: 'איפוס כל המספרים' }).click();
+    assert.match(await headline.innerText(), /92% מדירה/);
+    assert.equal(await box('מע״מ').inputValue(), '18');
+    // Costs above everything received are said, not drawn as a broken bar.
+    await box('עלות בנייה').fill('60,000');
+    await page.getByRole('radio', { name: /שירותי בנייה/ }).check();
+    assert.match(await money.innerText(), /חסרים/);
+    await check('over');
+    await page.getByRole('button', { name: 'איפוס כל המספרים' }).click();
 
     // This version explains the options: no recommendation and nothing about financing.
     assert.doesNotMatch(await page.locator('body').innerText(), /הכיוון שלכם|הלווא|משכנתא|ריבית|הון עצמי|מימון/);
@@ -108,7 +142,8 @@ try {
     assert.deepEqual(problems, []);
     await context.close();
     console.log(`✓ ${width}px`);
-  }
+  };
+  await Promise.all([360, 768, 1280].map(run));
 } finally {
   await browser.close();
   server.close();

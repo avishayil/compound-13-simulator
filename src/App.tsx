@@ -1,15 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Buildings, CaretDown, Crane, HandCoins, Handshake, House, Key, PenNib, Scales, SealCheck, Stamp, ThumbsUp, WarningCircle, type Icon } from '@phosphor-icons/react';
-import { A } from './assumptions';
+import { DEFAULT_PARAMS, LOTS, type LotId, type NumberKey, type Params } from './assumptions';
+import { Assumptions, type LiveResult } from './Assumptions';
 import {
-  APARTMENT_VALUE,
-  AREA_FOR_ONE_APARTMENT,
+  apartmentValue,
+  areaForOneApartment,
   cashDeal,
   combinationDeal,
   landOf,
   moneySplit,
   parseArea,
-  QUOTA_APARTMENTS,
+  quotaApartments,
   servicesDeal,
   stagesOf,
   type Combination,
@@ -19,14 +20,17 @@ import {
   type FlowKind,
   type Services,
   type Stage,
+  type StageId,
 } from './calc';
-import { formatMoney, formatNumber, formatShort } from './format';
+import { formatMoney, formatMoneyExact, formatNumber, formatShort } from './format';
+import { readParams, type Typed } from './params';
+import { Slider } from './Slider';
 import { DealScene, HeroScene, Houses, MoneyBar, RightsSplit, Tower, type Share } from './visuals';
 
 const PRESETS = [83.5, 167, 334, 500];
 const REPO_URL = 'https://github.com/avishayil/compound-13-simulator';
 const PLAN_URL = 'https://mavat.iplan.gov.il/SV4/1/3005361928/310';
-const pct = (x: number) => `${formatNumber(x * 100)}%`;
+const pct = (x: number) => `${formatNumber(x)}%`;
 
 const OPTIONS: { id: DealId; title: string; icon: Icon; short: string; meaning: string[]; pros: string; cons: string }[] = [
   {
@@ -48,7 +52,7 @@ const OPTIONS: { id: DealId; title: string; icon: Icon; short: string; meaning: 
     short: 'מוכרים את הקרקע ומקבלים כסף. בלי דירה.',
     meaning: ['היזם קונה מכם את הקרקע ומשלם לכם כסף.', 'מכאן הקרקע שלו, ומה שהוא בונה עליה כבר לא קשור אליכם.'],
     pros: 'הכי פשוט. לא מחכים שהבניין ייבנה.',
-    cons: 'לא תהיה לכם דירה. חלק מהמס משלמים עוד לפני שהכסף מגיע.',
+    cons: 'לא תהיה לכם דירה. את המסים משלמים עוד לפני שהכסף מגיע.',
   },
   {
     id: 'services',
@@ -70,40 +74,50 @@ const FLOW_LABEL: Record<FlowKind, string> = {
   construction: 'תשלום ליזם על הבנייה',
 };
 
-function flowNote(kind: FlowKind, deal: DealId): string {
+/** How the capital-gains tax was worked out, in one sentence the user can check. */
+function gainsNote({ gains, id }: Deal, p: Params): string {
+  if (!gains) return '';
+  const what = { combination: 'שווי הבנייה שתקבלו מהיזם', cash: 'מחיר המכירה', services: 'המחיר של הקרקע שמכרתם' }[id];
+  const less = [
+    gains.costs > 0 && `הוצאות המכירה (${formatMoney(gains.costs)})`,
+    gains.levy > 0 && `היטל ההשבחה (${formatMoney(gains.levy)})`,
+    gains.purchase > 0 && `מה ששילמתם על הקרקע, אחרי עליית המדד (${formatMoney(gains.purchase)})`,
+  ].filter(Boolean);
+  return `${pct(p.gainsRate)} מהרווח, רק על הקרקע שעוברת ליזם. ${what} (${formatMoney(gains.consideration)})${less.length ? `, פחות ${less.join(', פחות ')}` : ''} = רווח של ${formatMoney(gains.gain)}.`;
+}
+
+function flowNote(kind: FlowKind, deal: Deal, p: Params): string {
   switch (kind) {
     case 'sale':
-      return `${formatMoneyExact(A.developerPricePerSqm)} לכל מ״ר קרקע. זה מחיר לדוגמה. אף יזם עוד לא הציע אותו.`;
+      return `${formatMoneyExact(p.landPrice)} לכל מ״ר קרקע. זה מחיר לדוגמה. אף יזם עוד לא הציע אותו.`;
     case 'sale_costs':
-      return `${pct(A.saleCostRate)} ממחיר המכירה.`;
+      return `${pct(p.saleCosts)} ממחיר המכירה.`;
     case 'levy':
-      return `התכנית החדשה מעלה את שווי הקרקע שלכם. העירייה לוקחת חצי מהעלייה.`;
+      return `התכנית החדשה מעלה את שווי הקרקע, והעירייה לוקחת חלק מהעלייה. הערכה: ${formatMoneyExact(p.levyPerSqm)} לכל מ״ר קרקע.${deal.id === 'cash' ? '' : ' על החלק שנמכר ליזם משלמים בחתימה, ועל השאר כשמקבלים אישור לבנות.'}`;
     case 'capital_gains':
-      return deal === 'services'
-        ? 'כשמוכרים קרקע ברווח, המדינה לוקחת 25% מהרווח. כאן רק על הקרקע שמכרתם.'
-        : deal === 'cash'
-          ? 'כשמוכרים קרקע ברווח, המדינה לוקחת 25% מהרווח.'
-          : 'נתתם ליזם חלק מהקרקע וקיבלתם דירה. מבחינת המדינה זו מכירה, והיא לוקחת 25% מהרווח.';
+      return gainsNote(deal, p);
     case 'services_vat':
-      return `${pct(A.tax.vat)}. היזם בונה לכם דירה, ועל עבודת הבנייה יש מע״מ.`;
+      return `${pct(p.vat)}. היזם בונה לכם דירה, ועל עבודת הבנייה יש מע״מ.`;
     case 'construction':
-      return `${formatMoneyExact(A.construction.costPerSqm)} למ״ר, ועוד רווח ליזם ומע״מ. לקחנו בחשבון שהמחירים יעלו קצת כל שנה.`;
+      return `${formatMoneyExact(p.buildCost)} למ״ר, ועוד רווח ליזם ומע״מ. לקחנו בחשבון שהמחירים יעלו כל שנה ב-${pct(p.indexation)}.`;
   }
 }
 
-/** Assumptions are shown as they are; only results are rounded. */
-function formatMoneyExact(x: number) {
-  return `₪${x.toLocaleString('he-IL')}`;
-}
-
-const STAGE: Record<Stage['id'], { title: string; when: string; icon: Icon }> = {
-  signing: { title: 'חותמים עם היזם', when: 'היום', icon: PenNib },
-  approval: { title: 'התכנית לשכונה מאושרת', when: 'בעוד כחצי שנה', icon: SealCheck },
-  developer_payment: { title: 'היזם משלם על הקרקע', when: 'בעוד כשנתיים', icon: HandCoins },
-  permit: { title: 'מקבלים אישור לבנות (היתר בנייה)', when: 'בעוד כ-3 שנים', icon: Stamp },
-  building: { title: 'הבניין נבנה', when: 'בין 3 ל-5 שנים', icon: Crane },
-  delivery: { title: 'מקבלים את הדירות', when: 'בעוד כ-5 שנים', icon: Key },
+const STAGE: Record<StageId, { title: string; icon: Icon }> = {
+  signing: { title: 'חותמים עם היזם', icon: PenNib },
+  approval: { title: 'התכנית לשכונה מאושרת', icon: SealCheck },
+  developer_payment: { title: 'היזם משלם על הקרקע', icon: HandCoins },
+  permit: { title: 'מקבלים אישור לבנות (היתר בנייה)', icon: Stamp },
+  building: { title: 'הבניין נבנה', icon: Crane },
+  delivery: { title: 'מקבלים את הדירות', icon: Key },
 };
+
+const years = (months: number) => (Math.round((months / 12) * 10) / 10).toLocaleString('he-IL');
+
+function whenText(months: number): string {
+  const special: Record<number, string> = { 0: 'היום', 1: 'בעוד כחודש', 6: 'בעוד כחצי שנה', 12: 'בעוד כשנה', 18: 'בעוד כשנה וחצי', 24: 'בעוד כשנתיים' };
+  return special[months] ?? (months < 12 ? `בעוד כ-${months} חודשים` : `בעוד כ-${years(months)} שנים`);
+}
 
 /** "92% מדירה", "דירה אחת", "2 דירות ועוד 64% מדירה": no decimals of an apartment. */
 function apartmentsText(n: number): string {
@@ -125,7 +139,7 @@ function byKind(flows: Flow[], direction: Flow['direction']): { kind: FlowKind; 
   return [...sums].map(([kind, amount]) => ({ kind, amount }));
 }
 
-function Totals({ deal }: { deal: Deal }) {
+function Totals({ deal, params }: { deal: Deal; params: Params }) {
   const income = byKind(deal.flows, 'in');
   const costs = byKind(deal.flows, 'out');
   return (
@@ -139,7 +153,7 @@ function Totals({ deal }: { deal: Deal }) {
                 <dt>
                   {apartmentsText(deal.apartments)}
                   <small>
-                    דירה של {A.apartment.sizeSqm} מ״ר שווה כ-{formatShort(APARTMENT_VALUE)}, במחירים של היום.
+                    דירה של {formatNumber(params.apartmentSqm)} מ״ר שווה כ-{formatShort(apartmentValue(params))}, במחירים של היום.
                   </small>
                 </dt>
                 <dd>{formatMoney(deal.apartmentsValue)}</dd>
@@ -149,7 +163,7 @@ function Totals({ deal }: { deal: Deal }) {
               <div className="line" key={kind}>
                 <dt>
                   {FLOW_LABEL[kind]}
-                  <small>{flowNote(kind, deal.id)}</small>
+                  <small>{flowNote(kind, deal, params)}</small>
                 </dt>
                 <dd>{formatMoney(amount)}</dd>
               </div>
@@ -163,7 +177,7 @@ function Totals({ deal }: { deal: Deal }) {
               <div className="line" key={kind}>
                 <dt>
                   {FLOW_LABEL[kind]}
-                  <small>{flowNote(kind, deal.id)}</small>
+                  <small>{flowNote(kind, deal, params)}</small>
                 </dt>
                 <dd>{formatMoney(amount)}</dd>
               </div>
@@ -186,15 +200,15 @@ function Totals({ deal }: { deal: Deal }) {
   );
 }
 
-/** In construction services the levy is paid in two parts: on the land sold, and on the land built on. */
+/** The levy is paid in two parts when only some of the land is sold: on that part, and on the rest. */
 function stageLabel(kind: FlowKind, deal: Deal, stage: Stage['id']): string {
   const split = kind === 'levy' && new Set(deal.flows.filter((f) => f.kind === 'levy').map((f) => f.month)).size > 1;
   if (!split) return FLOW_LABEL[kind];
   return `${FLOW_LABEL[kind]} ${stage === 'permit' ? 'על הקרקע שנשארת שלכם' : 'על הקרקע שנמכרת'}`;
 }
 
-function Timeline({ deal, completion }: { deal: Deal; completion?: Combination['completion'] }) {
-  const stages = stagesOf(deal).map((s) => ({ ...s, income: byKind(s.flows, 'in'), costs: byKind(s.flows, 'out') }));
+function Timeline({ deal, params, completion }: { deal: Deal; params: Params; completion?: Combination['completion'] }) {
+  const stages = stagesOf(deal, params).map((s) => ({ ...s, income: byKind(s.flows, 'in'), costs: byKind(s.flows, 'out') }));
   // One scale for every bar, so a longer bar is always a bigger payment.
   const largest = Math.max(1, ...stages.flatMap((s) => [...s.income, ...s.costs].map((f) => f.amount)));
   const row = (kind: FlowKind, amount: number, direction: Flow['direction'], stage: Stage['id']) => (
@@ -226,7 +240,7 @@ function Timeline({ deal, completion }: { deal: Deal; completion?: Combination['
               <span className="stage-icon" aria-hidden="true">
                 <StageIcon size={22} weight="duotone" />
               </span>
-              <span className="when">{STAGE[s.id].when}</span>
+              <span className="when">{s.id === 'building' ? `בין ${years(params.permitYears * 12)} ל-${years(params.deliveryYears * 12)} שנים` : whenText(s.month)}</span>
               <strong>{STAGE[s.id].title}</strong>
               {s.flows.length === 0 && s.id !== 'delivery' && <span className="stage-line">אין תשלום בשלב הזה</span>}
               {s.income.map((f) => row(f.kind, f.amount, 'in', s.id))}
@@ -279,7 +293,9 @@ function CombinationNotes({ deal }: { deal: Combination }) {
   );
 }
 
-function ServicesNotes({ deal }: { deal: Services }) {
+function ServicesNotes({ deal, params }: { deal: Services; params: Params }) {
+  const { units } = LOTS[params.lot];
+  const quota = quotaApartments(params);
   return (
     <>
       <section className="block note note-strong" id="reality" data-testid="reality">
@@ -290,7 +306,7 @@ function ServicesNotes({ deal }: { deal: Services }) {
           <strong>{apartmentsText(deal.apartments)} — זה הכי הרבה שאפשר לבנות על הקרקע שלכם. סביר שהיזם יסכים לפחות.</strong>
         </p>
         <div className="reality">
-          <Tower cells={A.lot.units} highlight={QUOTA_APARTMENTS} label={`כ-${QUOTA_APARTMENTS} מתוך ${A.lot.units} דירות `} note="לכל בעלי הקרקע ביחד" />
+          <Tower cells={units} highlight={quota} label={`כ-${quota} מתוך ${units} דירות `} note="לכל בעלי הקרקע ביחד" />
           <dl className="versus">
             <div>
               <dt>הכי הרבה שאפשר</dt>
@@ -310,7 +326,7 @@ function ServicesNotes({ deal }: { deal: Services }) {
         </div>
         <ul>
           <li>היזם מרוויח יותר מדירות שהוא מוכר בעצמו. לכן הוא יסכים לבנות ככה רק חלק קטן מהבניין.</li>
-          <li>אנחנו מעריכים שזה יהיה בערך רבע מהדירות, והן יתחלקו בין כל בעלי הקרקע.</li>
+          <li>אנחנו מעריכים שזה יהיה בערך {pct(params.servicesQuota)} מהדירות, והן יתחלקו בין כל בעלי הקרקע.</li>
           <li>על שאר הקרקע שלכם הוא כנראה יציע קומבינציה או מזומן.</li>
         </ul>
         <p>זו הערכה שלנו. אף יזם עוד לא התחייב לזה.</p>
@@ -319,19 +335,37 @@ function ServicesNotes({ deal }: { deal: Services }) {
   );
 }
 
-function Result({ id, area }: { id: DealId; area: number }) {
-  const { rights } = landOf(area);
+function dealOf(id: DealId, area: number, params: Params): Combination | Services | Deal | null {
+  return { combination: combinationDeal, cash: cashDeal, services: servicesDeal }[id](area, params);
+}
+
+function headlineOf(deal: Deal): string {
+  if (deal.apartments > 0) return deal.id === 'services' ? `עד ${apartmentsText(deal.apartments)}` : apartmentsText(deal.apartments);
+  return deal.bottomLine > 500 ? `כ-${formatShort(deal.bottomLine)} ביד` : 'לא נשאר כסף';
+}
+
+/** The result in one line, kept in view while the assumptions are changed. */
+function liveOf(id: DealId, area: number, params: Params): LiveResult {
+  const deal = dealOf(id, area, params);
+  const { title } = OPTIONS.find((o) => o.id === id)!;
+  if (!deal) return { title, headline: 'אין מספיק קרקע לדירה שלמה', left: '' };
+  const left = deal.apartments === 0 ? '' : deal.bottomLine >= 0 ? `נשאר לכם ${formatShort(deal.bottomLine)}` : `חסרים ${formatShort(-deal.bottomLine)}`;
+  return { title, headline: headlineOf(deal), left };
+}
+
+function Result({ id, area, params, changed }: { id: DealId; area: number; params: Params; changed: boolean }) {
+  const { rights } = landOf(area, params);
   const option = OPTIONS.find((o) => o.id === id)!;
-  const combination = id === 'combination' ? combinationDeal(area) : null;
-  const services = id === 'services' ? servicesDeal(area) : null;
-  const deal = combination ?? services ?? (id === 'cash' ? cashDeal(area) : null);
+  const combination = id === 'combination' ? combinationDeal(area, params) : null;
+  const services = id === 'services' ? servicesDeal(area, params) : null;
+  const deal = combination ?? services ?? (id === 'cash' ? cashDeal(area, params) : null);
 
   if (!deal) {
     return (
       <section className="card result" aria-labelledby="result-title">
         <h2 id="result-title">{option.title}: אין מספיק קרקע לדירה שלמה</h2>
         <p>
-          כדי לבנות דירה שלמה של {A.apartment.sizeSqm} מ״ר צריך לפחות {formatNumber(Math.ceil(AREA_FOR_ONE_APARTMENT))} מ״ר קרקע. הקרקע שלכם מספיקה {to(apartmentsText(rights))}.
+          כדי לבנות דירה שלמה של {formatNumber(params.apartmentSqm)} מ״ר צריך לפחות {formatNumber(Math.ceil(areaForOneApartment(params)))} מ״ר קרקע. הקרקע שלכם מספיקה {to(apartmentsText(rights))}.
         </p>
         <p>אפשר להתחבר עם בעלי קרקע אחרים, או לבדוק למעלה קומבינציה או מזומן.</p>
       </section>
@@ -343,7 +377,7 @@ function Result({ id, area }: { id: DealId; area: number }) {
         <div>
           <h2 id="result-title">{option.title}: מה תקבלו</h2>
           <p className="headline" data-testid="headline">
-            {deal.apartments > 0 ? (services ? `עד ${apartmentsText(deal.apartments)}` : apartmentsText(deal.apartments)) : `כ-${formatShort(deal.bottomLine)} ביד`}
+            {headlineOf(deal)}
           </p>
         </div>
         <DealScene id={id} />
@@ -380,14 +414,19 @@ function Result({ id, area }: { id: DealId; area: number }) {
         <MoneyBar split={moneySplit(deal)} />
       </section>
       {combination && <CombinationNotes deal={combination} />}
-      {services && <ServicesNotes deal={services} />}
-      <Timeline deal={deal} completion={combination?.completion} />
+      {services && <ServicesNotes deal={services} params={params} />}
+      {changed && (
+        <p className="changed-note" role="status">
+          התוצאה לפי המספרים ששיניתם ב״על מה מבוסס החישוב?״.
+        </p>
+      )}
+      <Timeline deal={deal} params={params} completion={combination?.completion} />
       <details className="breakdown">
         <summary>
           כל המספרים, שורה אחר שורה
           <CaretDown size={20} aria-hidden="true" />
         </summary>
-        <Totals deal={deal} />
+        <Totals deal={deal} params={params} />
       </details>
     </section>
   );
@@ -402,45 +441,29 @@ function ServicesReality() {
   );
 }
 
-function Assumptions() {
-  const c = A.construction;
-  const rows: [string, string][] = [
-    ['המגרש שלפיו חישבנו', `מגרש ${A.lot.id} (${A.lot.units} דירות). במגרשים 150 ו-153 המספרים קרובים, אבל לא זהים.`],
-    ['גודל דירה ומחיר', `${A.apartment.sizeSqm} מ״ר, ${formatMoneyExact(A.apartment.pricePerSqm)} למ״ר`],
-    ['החלק שלכם בקומבינציה', `${pct(A.combinationShare)} מהדירות`],
-    ['מחיר קרקע במזומן', `${formatMoneyExact(A.developerPricePerSqm)} למ״ר קרקע — מחיר לדוגמה, לא הצעה`],
-    ['עלות בנייה', `${formatMoneyExact(c.costPerSqm)} למ״ר, ועוד ${pct(c.developerProfit)} רווח ליזם ומע״מ ${pct(A.tax.vat)}`],
-    ['דירות לשירותי בנייה', `כ-${pct(A.servicesQuota)} מהבניין`],
-    ['היטל השבחה', `${pct(A.tax.levy)} מעליית שווי הקרקע, לפי הטבלאות הרשמיות של התכנית`],
-    ['מס שבח', `${pct(A.tax.capitalGains)} מהרווח. לא הורדנו את המחיר ששילמתם על הקרקע, ולכן המס האמיתי יכול להיות נמוך יותר. משלמים אותו כשחותמים עם היזם, רק על החלק שנמכר לו.`],
-    ['מס רכישה', 'לא כלול בחישוב'],
-    ['עיגול', 'הסכומים מעוגלים לאלף שקלים, ולכן ייתכן הפרש קטן בסכומים.'],
-    ['לוח זמנים', 'אישור התכנית בעוד כחצי שנה, היתר בעוד כ-3 שנים, מסירה בעוד כ-5 שנים'],
-  ];
-  return (
-    <details className="card assumptions">
-      <summary>
-        על מה מבוסס החישוב?
-        <CaretDown size={20} aria-hidden="true" />
-      </summary>
-      <dl>
-        {rows.map(([name, value]) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  );
-}
-
 export default function App() {
   const [areaText, setAreaText] = useState('167');
   const [chosen, setChosen] = useState<DealId | null>(null);
   const inputId = useId();
   const errorId = useId();
-  const { area, error } = parseArea(areaText);
+  const [typed, setTyped] = useState<Typed>({});
+  const [lot, setLot] = useState<LotId>(DEFAULT_PARAMS.lot);
+  const { params, errors, changed } = readParams(typed, lot);
+  const change = (changes: Partial<Record<NumberKey, string | null>>) =>
+    setTyped((before) => {
+      const next = { ...before };
+      for (const [key, text] of Object.entries(changes) as [NumberKey, string | null][]) {
+        if (text === null) delete next[key];
+        else next[key] = text;
+      }
+      return next;
+    });
+  const reset = () => {
+    setTyped({});
+    setLot(DEFAULT_PARAMS.lot);
+  };
+  const { area, error } = parseArea(areaText, lot);
+  const rights = area === null ? 0 : landOf(area, params).rights;
   // On a phone the result opens below the cards: a tap brings it into view (the keyboard never moves the page).
   const byTouch = useRef(false);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -488,6 +511,7 @@ export default function App() {
               ))}
             </div>
           </div>
+          <Slider label="כמה מ״ר קרקע, סליידר" value={area ?? 0} text={`${area ?? 0} מ״ר`} range={[20, 1000, 1]} onChange={(x) => setAreaText(String(x))} />
           {error ? (
             <p className="error" id={errorId} role="alert">
               {error}
@@ -495,13 +519,13 @@ export default function App() {
           ) : (
             <div className="rights">
             <Tower
-              cells={A.lot.units}
-              highlight={landOf(area!).rights}
-              label={`החלק שלכם בבניין: ${apartmentsText(landOf(area!).rights)}`}
+              cells={LOTS[lot].units}
+              highlight={rights}
+              label={`החלק שלכם בבניין: ${apartmentsText(rights)}`}
               note="איור בלבד, לא מיקום של דירה אמיתית"
             />
             <p>
-              על הקרקע שלכם אפשר לבנות בערך <strong>{apartmentsText(landOf(area!).rights)}</strong>. לא כולן יהיו שלכם: זה תלוי במה שתסכמו עם היזם.
+              על הקרקע שלכם אפשר לבנות בערך <strong>{apartmentsText(rights)}</strong>. לא כולן יהיו שלכם: זה תלוי במה שתסכמו עם היזם.
             </p>
             </div>
           )}
@@ -533,8 +557,18 @@ export default function App() {
           </fieldset>
         </section>
 
-        <div ref={resultRef}>{chosen && area !== null && <Result id={chosen} area={area} />}</div>
-        <Assumptions />
+        <div ref={resultRef}>{chosen && area !== null && <Result id={chosen} area={area} params={params} changed={changed} />}</div>
+        <Assumptions
+          typed={typed}
+          errors={errors}
+          params={params}
+          area={area ?? 167}
+          changed={changed}
+          live={chosen && area !== null ? liveOf(chosen, area, params) : null}
+          onChange={change}
+          onLot={setLot}
+          onReset={reset}
+        />
       </main>
 
       <footer>

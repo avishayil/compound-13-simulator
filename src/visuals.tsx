@@ -179,11 +179,21 @@ export function MoneyBar({ split }: { split: MoneySplit }) {
     { id: 'dev', label: 'תשלום על הבנייה', amount: split.construction },
     { id: 'tax', label: 'מסים והוצאות', amount: split.taxesAndCosts },
   ].filter((p) => p.amount > 0);
-  const share = (x: number) => (x / split.total) * 100;
+  // With other assumptions the costs can be more than everything received.
+  const over = split.construction + split.taxesAndCosts - split.total;
+  const share = (x: number) => (x / Math.max(split.total, split.total + over)) * 100;
   return (
     <figure className="money" data-testid="money">
       <figcaption>
-        מתוך <strong>{formatShort(split.total)}</strong> שתקבלו (דירות וכסף):
+        {over > 500 ? (
+          <>
+            תקבלו <strong>{formatShort(split.total)}</strong> (דירות וכסף), אבל תשלמו <strong>{formatShort(split.total + over)}</strong>. חסרים <strong>{formatShort(over)}</strong>:
+          </>
+        ) : (
+          <>
+            מתוך <strong>{formatShort(split.total)}</strong> שתקבלו (דירות וכסף):
+          </>
+        )}
       </figcaption>
       <div className="money-bar" aria-hidden="true">
         {parts.map((p) => (
