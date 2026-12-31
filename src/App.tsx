@@ -89,7 +89,7 @@ function gainsNote({ gains, id }: Deal, p: Params): string {
 function flowNote(kind: FlowKind, deal: Deal, p: Params): string {
   switch (kind) {
     case 'sale':
-      return `${formatMoneyExact(p.landPrice)} לכל מ״ר קרקע. זה מחיר לדוגמה. אף יזם עוד לא הציע אותו.`;
+      return `${formatMoneyExact(p.landPrice)} לכל מ״ר קרקע${p.landPrice === DEFAULT_PARAMS.landPrice ? ', לפי שמאי התכנית' : ''}. זו לא הצעה של יזם.`;
     case 'sale_costs':
       return `${pct(p.saleCosts)} ממחיר המכירה.`;
     case 'levy':
@@ -383,7 +383,7 @@ function Result({ id, area, params, changed }: { id: DealId; area: number; param
         <DealScene id={id} />
       </div>
       {services && <ServicesReality />}
-      {id === 'cash' && <p className="reality-line">לפי מחיר לדוגמה. ההצעה שתקבלו מיזם יכולה להיות גבוהה או נמוכה יותר.</p>}
+      {id === 'cash' && <p className="reality-line">{params.landPrice === DEFAULT_PARAMS.landPrice ? 'לפי השווי שקבע שמאי התכנית.' : 'לפי המחיר שבחרתם.'} ההצעה שתקבלו מיזם יכולה להיות גבוהה או נמוכה יותר.</p>}
       <section className="block meaning">
         <h3>מה זה אומר?</h3>
         {option.meaning.map((m) => (

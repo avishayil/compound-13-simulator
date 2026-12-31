@@ -7,7 +7,7 @@
 - **מזומן** – מוכרים את הקרקע ליזם.
 - **שירותי בנייה** – משלמים ליזם שיבנה לכם דירות על הקרקע שלכם. מוצג המקסימום שהקרקע מאפשרת, עם הסבר מה סביר שיקרה בפועל.
 
-> **הערכות בלבד.** זו לא שומה ולא ייעוץ משפטי, ייעוץ מס או ייעוץ השקעות, והחישוב טרם נבדק ע״י אנשי מקצוע. מחיר הקרקע (₪6,900 למ״ר) הוא דוגמה, לא הצעה.
+> **הערכות בלבד.** זו לא שומה ולא ייעוץ משפטי, ייעוץ מס או ייעוץ השקעות, והחישוב טרם נבדק ע״י אנשי מקצוע. מחיר הקרקע (₪4,280 למ״ר) הוא השווי שקבע שמאי התכנית, לא הצעה של יזם.
 
 הכול מחושב בדפדפן. שום נתון לא נשמר ולא נשלח.
 
@@ -35,6 +35,7 @@ amounts against its results. Intentional differences:
 
 - **No purchase tax** on completing a combination to a whole apartment.
 - **One completion payment**, at delivery (the full simulator splits it in two).
+- **The land price** is the plan appraiser's value, ₪4,280/m² (the full simulator uses a ₪6,900 scenario).
 - **Purchase price** defaults to ₪898/m² in 2015 (₪150,000 for 167 m²), indexed to the CPI; the levy to ₪1,198/m²
   (₪200,000 for 167 m²), because a levy for the 2020 plan was already paid. Both are the owner's estimates.
 - **The betterment levy is split**: on the part sold it is due at signing, on the rest at the building permit.

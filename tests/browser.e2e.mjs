@@ -78,8 +78,8 @@ try {
     await check('combination');
 
     await page.getByRole('radio', { name: /מזומן/ }).check();
-    assert.match(await headline.innerText(), /742 אלף/);
-    assert.match(await stage('חותמים עם היזם').innerText(), /188,000.*מס שבח/);
+    assert.match(await headline.innerText(), /420 אלף/);
+    assert.match(await stage('חותמים עם היזם').innerText(), /80,000.*מס שבח/);
     await check('cash');
 
     await page.getByRole('radio', { name: /שירותי בנייה/ }).check();

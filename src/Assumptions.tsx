@@ -51,7 +51,7 @@ function groupsOf(p: Params, area: number): { title: string; icon: Icon; fields:
       title: 'מזומן',
       icon: HandCoins,
       fields: [
-        { key: 'landPrice', label: 'המחיר שהיזם משלם', unit: SHEKEL_PER_SQM, help: `על ${onLand}: בערך ${formatMoney(area * p.landPrice)}. מחיר לדוגמה, לא הצעה.` },
+        { key: 'landPrice', label: 'המחיר שהיזם משלם', unit: SHEKEL_PER_SQM, help: `על ${onLand}: בערך ${formatMoney(area * p.landPrice)}. המספר שלנו הוא השווי שקבע שמאי התכנית. הצעה של יזם יכולה להיות גבוהה או נמוכה יותר.` },
         { key: 'saleCosts', label: 'עורך דין והוצאות מכירה', unit: '%', help: 'ממחיר המכירה.' },
       ],
     },

@@ -1,7 +1,7 @@
 /**
  * Every number the simulator assumes, in one place. The user can change all of them on the page; the defaults are the
- * base assumptions of the full simulator (avishayil/10027-33, data version 2026-11-28.16), except the purchase price
- * and year (owner's estimate: ₪150,000 for 167 m², bought in 2015) and the levy (owner's estimate: ₪200,000 for 167 m²,
+ * base assumptions of the full simulator (avishayil/10027-33, data version 2026-11-28.16), except the land price (the
+ * plan's appraiser instead of a 6,900 scenario), the purchase price and year (owner's estimate: ₪150,000 for 167 m², bought in 2015) and the levy (owner's estimate: ₪200,000 for 167 m²,
  * less than the tables give, because a levy for the 2020 plan was already paid).
  */
 
@@ -37,8 +37,8 @@ export const DEFAULTS = {
   apartmentSqm: 100,
   apartmentPrice: 25_000,
   combinationShare: 35,
-  /** A scenario, not an offer. */
-  landPrice: 6_900,
+  /** The plan's appraiser: 714,370 for 167 m² in lot 149 (allocation table). Not an offer. */
+  landPrice: 4_280,
   saleCosts: 2,
   buildCost: 11_000,
   developerProfit: 17.5,
