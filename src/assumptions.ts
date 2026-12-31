@@ -40,7 +40,8 @@ export const DEFAULTS = {
   /** The plan's appraiser: 714,370 for 167 m² in lot 149 (allocation table). Not an offer. */
   landPrice: 4_280,
   saleCosts: 2,
-  buildCost: 11_000,
+  /** Before contractor profit and VAT (owner decision; the full simulator uses 11,000). */
+  buildCost: 6_500,
   developerProfit: 17.5,
   indexation: 3,
   servicesQuota: 25,
@@ -87,7 +88,7 @@ export const SLIDERS: Record<NumberKey, readonly [min: number, max: number, step
   combinationShare: [20, 60, 1],
   landPrice: [2_000, 20_000, 100],
   saleCosts: [0, 10, 0.5],
-  buildCost: [6_000, 20_000, 250],
+  buildCost: [3_000, 15_000, 250],
   developerProfit: [0, 30, 0.5],
   indexation: [0, 8, 0.5],
   servicesQuota: [5, 100, 5],
