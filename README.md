@@ -41,7 +41,8 @@ amounts against its results. Intentional differences:
 - **The betterment levy is split**: on the part sold it is due at signing, on the rest at the building permit.
 - **Capital-gains tax is due when the deal with the developer is signed**, only on the part sold to the developer.
 - **Construction services are not capped** at one apartment per owner.
-- The bottom line is a simple sum: no interest, no discounting, and a part of an apartment counts at its full value.
+- **No totals in money**: the page shows apartments, the estimated payments and when they are due, not a value or a profit.
+- **The plan is already approved**; the next step is signing with a developer, and times are counted from signing.
 
 Every push to `main` runs the checks and deploys to GitHub Pages (Settings → Pages → Source: GitHub Actions).
 

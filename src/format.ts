@@ -9,9 +9,3 @@ export const formatMoneyExact = (x: number) => `₪${x.toLocaleString('he-IL')}`
 
 /** Estimates are rounded to the nearest ₪1,000, so they do not look exact. */
 export const formatMoney = (x: number) => money.format(Math.round(x / 1000) * 1000);
-
-/** 654,000 → "654 אלף ₪", 1,577,000 → "1.58 מיליון ₪". */
-export function formatShort(x: number): string {
-  const thousands = Math.round(x / 1000);
-  return Math.abs(thousands) < 1000 ? `${upTo2.format(thousands)} אלף ₪` : `${upTo2.format(Math.round(x / 10_000) / 100)} מיליון ₪`;
-}

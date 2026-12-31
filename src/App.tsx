@@ -3,12 +3,10 @@ import { Buildings, CaretDown, Crane, HandCoins, Handshake, House, Key, PenNib, 
 import { DEFAULT_PARAMS, LOTS, type LotId, type NumberKey, type Params } from './assumptions';
 import { Assumptions, type LiveResult } from './Assumptions';
 import {
-  apartmentValue,
   areaForOneApartment,
   cashDeal,
   combinationDeal,
   landOf,
-  moneySplit,
   parseArea,
   quotaApartments,
   servicesDeal,
@@ -22,10 +20,10 @@ import {
   type Stage,
   type StageId,
 } from './calc';
-import { formatMoney, formatMoneyExact, formatNumber, formatShort } from './format';
+import { formatMoney, formatMoneyExact, formatNumber } from './format';
 import { readParams, type Typed } from './params';
 import { Slider } from './Slider';
-import { DealScene, HeroScene, Houses, MoneyBar, RightsSplit, Tower, type Share } from './visuals';
+import { DealScene, HeroScene, Houses, RightsSplit, Tower, type Share } from './visuals';
 
 const PRESETS = [83.5, 167, 334, 500];
 const REPO_URL = 'https://github.com/avishayil/compound-13-simulator';
@@ -104,8 +102,7 @@ function flowNote(kind: FlowKind, deal: Deal, p: Params): string {
 }
 
 const STAGE: Record<StageId, { title: string; icon: Icon }> = {
-  signing: { title: 'חותמים עם היזם', icon: PenNib },
-  approval: { title: 'התכנית לשכונה מאושרת', icon: SealCheck },
+  signing: { title: 'חותמים על הסכם עם היזם', icon: PenNib },
   developer_payment: { title: 'היזם משלם על הקרקע', icon: HandCoins },
   permit: { title: 'מקבלים אישור לבנות (היתר בנייה)', icon: Stamp },
   building: { title: 'הבניין נבנה', icon: Crane },
@@ -115,8 +112,9 @@ const STAGE: Record<StageId, { title: string; icon: Icon }> = {
 const years = (months: number) => (Math.round((months / 12) * 10) / 10).toLocaleString('he-IL');
 
 function whenText(months: number): string {
-  const special: Record<number, string> = { 0: 'היום', 1: 'בעוד כחודש', 6: 'בעוד כחצי שנה', 12: 'בעוד כשנה', 18: 'בעוד כשנה וחצי', 24: 'בעוד כשנתיים' };
-  return special[months] ?? (months < 12 ? `בעוד כ-${months} חודשים` : `בעוד כ-${years(months)} שנים`);
+  if (months === 0) return 'השלב הבא';
+  const special: Record<number, string> = { 1: 'כחודש', 6: 'כחצי שנה', 12: 'כשנה', 18: 'כשנה וחצי', 24: 'כשנתיים' };
+  return `${special[months] ?? (months < 12 ? `כ-${months} חודשים` : `כ-${years(months)} שנים`)} אחרי החתימה`;
 }
 
 /** "92% מדירה", "דירה אחת", "2 דירות ועוד 64% מדירה": no decimals of an apartment. */
@@ -139,63 +137,35 @@ function byKind(flows: Flow[], direction: Flow['direction']): { kind: FlowKind; 
   return [...sums].map(([kind, amount]) => ({ kind, amount }));
 }
 
-function Totals({ deal, params }: { deal: Deal; params: Params }) {
-  const income = byKind(deal.flows, 'in');
-  const costs = byKind(deal.flows, 'out');
+function Payments({ deal, params }: { deal: Deal; params: Params }) {
+  const lines = (direction: Flow['direction']) =>
+    byKind(deal.flows, direction).map(({ kind, amount }) => (
+      <div className="line" key={kind}>
+        <dt>
+          {FLOW_LABEL[kind]}
+          <small>{flowNote(kind, deal, params)}</small>
+        </dt>
+        <dd>{formatMoney(amount)}</dd>
+      </div>
+    ));
   return (
     <>
-      <div className="columns">
-        <section className="column">
-          <h3>מה מקבלים</h3>
-          <dl>
-            {deal.apartments > 0 && (
-              <div className="line">
-                <dt>
-                  {apartmentsText(deal.apartments)}
-                  <small>
-                    דירה של {formatNumber(params.apartmentSqm)} מ״ר שווה כ-{formatShort(apartmentValue(params))}, במחירים של היום.
-                  </small>
-                </dt>
-                <dd>{formatMoney(deal.apartmentsValue)}</dd>
-              </div>
-            )}
-            {income.map(({ kind, amount }) => (
-              <div className="line" key={kind}>
-                <dt>
-                  {FLOW_LABEL[kind]}
-                  <small>{flowNote(kind, deal, params)}</small>
-                </dt>
-                <dd>{formatMoney(amount)}</dd>
-              </div>
-            ))}
-          </dl>
+      <section className="payments">
+        <h3>מה משלמים</h3>
+        <dl>
+          {lines('out')}
+          <div className="line line-total">
+            <dt>סך כל התשלומים</dt>
+            <dd data-testid="paid">{formatMoney(deal.paid)}</dd>
+          </div>
+        </dl>
+      </section>
+      {deal.received > 0 && (
+        <section className="payments">
+          <h3>מה היזם משלם לכם</h3>
+          <dl>{lines('in')}</dl>
         </section>
-        <section className="column">
-          <h3>מה משלמים</h3>
-          <dl>
-            {costs.map(({ kind, amount }) => (
-              <div className="line" key={kind}>
-                <dt>
-                  {FLOW_LABEL[kind]}
-                  <small>{flowNote(kind, deal, params)}</small>
-                </dt>
-                <dd>{formatMoney(amount)}</dd>
-              </div>
-            ))}
-            <div className="line line-total">
-              <dt>סך הכול</dt>
-              <dd>{formatMoney(deal.paid)}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-      <p className="bottom-line" data-testid="bottom-line">
-        <span>
-          <strong>השורה התחתונה</strong>
-          <small>{deal.apartments > 0 ? 'שווי הדירות והכסף שתקבלו, פחות כל מה שתשלמו' : 'הכסף שנשאר לכם אחרי הכול'}</small>
-        </span>
-        <strong className="bottom-amount">{formatMoney(deal.bottomLine)}</strong>
-      </p>
+      )}
     </>
   );
 }
@@ -223,7 +193,8 @@ function Timeline({ deal, params, completion }: { deal: Deal; params: Params; co
   );
   return (
     <section className="block">
-      <h3>מתי זה קורה</h3>
+      <h3>מה קורה ומתי משלמים</h3>
+      <p className="lead">הסכומים והזמנים הם הערכה.</p>
       <p className="legend" aria-hidden="true">
         <span>
           <i className="key key-in" /> מקבלים
@@ -233,6 +204,13 @@ function Timeline({ deal, params, completion }: { deal: Deal; params: Params; co
         </span>
       </p>
       <ol className="timeline">
+        <li>
+          <span className="stage-icon stage-done" aria-hidden="true">
+            <SealCheck size={22} weight="fill" />
+          </span>
+          <span className="when">כבר קרה</span>
+          <strong>התכנית לשכונה אושרה</strong>
+        </li>
         {stages.map((s) => {
           const StageIcon = STAGE[s.id].icon;
           return (
@@ -240,8 +218,8 @@ function Timeline({ deal, params, completion }: { deal: Deal; params: Params; co
               <span className="stage-icon" aria-hidden="true">
                 <StageIcon size={22} weight="duotone" />
               </span>
-              <span className="when">{s.id === 'building' ? `בין ${years(params.permitYears * 12)} ל-${years(params.deliveryYears * 12)} שנים` : whenText(s.month)}</span>
-              <strong>{STAGE[s.id].title}</strong>
+              <span className="when">{s.id === 'building' ? `בין ${years(params.permitYears * 12)} ל-${years(params.deliveryYears * 12)} שנים אחרי החתימה` : s.id === 'signing' ? whenText(0) : s.month === 0 ? 'בזמן החתימה' : whenText(s.month)}</span>
+              <strong>{s.id === 'signing' && deal.id === 'combination' ? 'חותמים על הסכם קומבינציה עם היזם' : STAGE[s.id].title}</strong>
               {s.flows.length === 0 && s.id !== 'delivery' && <span className="stage-line">אין תשלום בשלב הזה</span>}
               {s.income.map((f) => row(f.kind, f.amount, 'in', s.id))}
               {s.costs.map((f) => row(f.kind, f.amount, 'out', s.id))}
@@ -341,16 +319,15 @@ function dealOf(id: DealId, area: number, params: Params): Combination | Service
 
 function headlineOf(deal: Deal): string {
   if (deal.apartments > 0) return deal.id === 'services' ? `עד ${apartmentsText(deal.apartments)}` : apartmentsText(deal.apartments);
-  return deal.bottomLine > 500 ? `כ-${formatShort(deal.bottomLine)} ביד` : 'לא נשאר כסף';
+  return 'כסף, בלי דירה';
 }
 
 /** The result in one line, kept in view while the assumptions are changed. */
 function liveOf(id: DealId, area: number, params: Params): LiveResult {
   const deal = dealOf(id, area, params);
   const { title } = OPTIONS.find((o) => o.id === id)!;
-  if (!deal) return { title, headline: 'אין מספיק קרקע לדירה שלמה', left: '' };
-  const left = deal.apartments === 0 ? '' : deal.bottomLine >= 0 ? `נשאר לכם ${formatShort(deal.bottomLine)}` : `חסרים ${formatShort(-deal.bottomLine)}`;
-  return { title, headline: headlineOf(deal), left };
+  if (!deal) return { title, headline: 'אין מספיק קרקע לדירה שלמה', payments: '' };
+  return { title, headline: headlineOf(deal), payments: `סך התשלומים: ${formatMoney(deal.paid)}` };
 }
 
 function Result({ id, area, params, changed }: { id: DealId; area: number; params: Params; changed: boolean }) {
@@ -409,10 +386,6 @@ function Result({ id, area, params, changed }: { id: DealId; area: number; param
         <p className="lead">על הקרקע שלכם אפשר לבנות בערך {apartmentsText(rights)}. ככה זה מתחלק:</p>
         <RightsSplit shares={sharesOf(deal, rights)} />
       </section>
-      <section className="block">
-        <h3>לאן הולך הכסף?</h3>
-        <MoneyBar split={moneySplit(deal)} />
-      </section>
       {combination && <CombinationNotes deal={combination} />}
       {services && <ServicesNotes deal={services} params={params} />}
       {changed && (
@@ -423,10 +396,10 @@ function Result({ id, area, params, changed }: { id: DealId; area: number; param
       <Timeline deal={deal} params={params} completion={combination?.completion} />
       <details className="breakdown">
         <summary>
-          כל המספרים, שורה אחר שורה
+          איך חישבנו את התשלומים?
           <CaretDown size={20} aria-hidden="true" />
         </summary>
-        <Totals deal={deal} params={params} />
+        <Payments deal={deal} params={params} />
       </details>
     </section>
   );
@@ -573,7 +546,7 @@ export default function App() {
 
       <footer>
         <p>
-          <strong>אלה הערכות בלבד.</strong> זו לא שומה ולא ייעוץ משפטי, ייעוץ מס או ייעוץ השקעות, והחישוב עוד לא נבדק ע״י אנשי מקצוע. התכנית עוד לא אושרה סופית. לפני שמחליטים, התייעצו עם
+          <strong>אלה הערכות בלבד.</strong> זו לא שומה ולא ייעוץ משפטי, ייעוץ מס או ייעוץ השקעות, והחישוב עוד לא נבדק ע״י אנשי מקצוע. לפני שמחליטים, התייעצו עם
           עורך דין, שמאי ויועץ מס.
         </p>
         <p>

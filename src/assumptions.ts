@@ -32,7 +32,7 @@ export const CONSTRUCTION_SCHEDULE = [
   { at: 1, share: 0.15 },
 ] as const;
 
-/** Numbers as the user writes them: percent as 35, time in years. */
+/** Numbers as the user writes them: percent as 35, time in years from signing. */
 export const DEFAULTS = {
   apartmentSqm: 100,
   apartmentPrice: 25_000,
@@ -51,7 +51,6 @@ export const DEFAULTS = {
   /** 150,000 / 167 */
   purchasePrice: 898,
   purchaseYear: 2015,
-  approvalYears: 0.5,
   paymentYears: 2,
   permitYears: 3,
   deliveryYears: 5,
@@ -76,7 +75,6 @@ export const LIMITS: Record<NumberKey, [min: number, max: number]> = {
   purchasePrice: [0, 200_000],
   // Inflation up to 1993 is taxed differently, so earlier purchases are not supported.
   purchaseYear: [1994, 2026],
-  approvalYears: [0, 30],
   paymentYears: [0, 30],
   permitYears: [0, 30],
   deliveryYears: [0, 40],
@@ -98,7 +96,6 @@ export const SLIDERS: Record<NumberKey, readonly [min: number, max: number, step
   vat: [0, 25, 1],
   purchasePrice: [0, 5_000, 50],
   purchaseYear: [1994, 2026, 1],
-  approvalYears: [0, 5, 0.5],
   paymentYears: [0, 10, 0.5],
   permitYears: [0.5, 10, 0.5],
   deliveryYears: [1, 15, 0.5],

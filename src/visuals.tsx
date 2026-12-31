@@ -1,11 +1,11 @@
 /**
- * Pictures and charts, as plain SVG and HTML. Colours always mean the same thing: blue is yours, orange goes to the
- * developer, green goes to taxes and costs. Every number a picture shows is also written in text.
+ * Pictures and charts, as plain SVG and HTML. Colours always mean the same thing: blue is yours and orange is the
+ * developer's. Every number a picture shows is also written in text.
  */
 import { House } from '@phosphor-icons/react';
 import { useId } from 'react';
-import type { DealId, MoneySplit } from './calc';
-import { formatNumber, formatShort } from './format';
+import type { DealId } from './calc';
+import { formatNumber } from './format';
 
 /** The land, the building, the home: decorative. */
 export function HeroScene() {
@@ -169,49 +169,5 @@ export function RightsSplit({ shares }: { shares: Share[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Everything you get, as one bar: what goes to building, what goes to taxes and costs, and what is left. */
-export function MoneyBar({ split }: { split: MoneySplit }) {
-  const parts = [
-    { id: 'mine', label: 'נשאר לכם', amount: split.left },
-    { id: 'dev', label: 'תשלום על הבנייה', amount: split.construction },
-    { id: 'tax', label: 'מסים והוצאות', amount: split.taxesAndCosts },
-  ].filter((p) => p.amount > 0);
-  // With other assumptions the costs can be more than everything received.
-  const over = split.construction + split.taxesAndCosts - split.total;
-  const share = (x: number) => (x / Math.max(split.total, split.total + over)) * 100;
-  return (
-    <figure className="money" data-testid="money">
-      <figcaption>
-        {over > 500 ? (
-          <>
-            תקבלו <strong>{formatShort(split.total)}</strong> (דירות וכסף), אבל תשלמו <strong>{formatShort(split.total + over)}</strong>. חסרים <strong>{formatShort(over)}</strong>:
-          </>
-        ) : (
-          <>
-            מתוך <strong>{formatShort(split.total)}</strong> שתקבלו (דירות וכסף):
-          </>
-        )}
-      </figcaption>
-      <div className="money-bar" aria-hidden="true">
-        {parts.map((p) => (
-          <span key={p.id} className={`bar-${p.id}`} style={{ width: `${share(p.amount)}%` }} />
-        ))}
-      </div>
-      <ul>
-        {parts.map((p) => (
-          <li key={p.id}>
-            <i className={`key key-${p.id}`} aria-hidden="true" />
-            <span>
-              {p.label}
-              <strong>{formatShort(p.amount)}</strong>
-              <small>{Math.round(share(p.amount))}%</small>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </figure>
   );
 }

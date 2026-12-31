@@ -10,7 +10,7 @@ export type DealId = 'combination' | 'cash' | 'services';
 
 export type FlowKind = 'sale' | 'sale_costs' | 'levy' | 'capital_gains' | 'services_vat' | 'construction';
 
-export type StageId = 'signing' | 'approval' | 'developer_payment' | 'permit' | 'building' | 'delivery';
+export type StageId = 'signing' | 'developer_payment' | 'permit' | 'building' | 'delivery';
 
 /** One payment to or from the owner. */
 export interface Flow {
@@ -38,12 +38,9 @@ export interface Deal {
   gains: Gains | null;
   /** Apartments of 100 m² at delivery; a fraction is a part of an apartment. */
   apartments: number;
-  apartmentsValue: number;
   flows: Flow[];
   received: number;
   paid: number;
-  /** Apartments + money received − everything paid. */
-  bottomLine: number;
 }
 
 export interface Combination extends Deal {
@@ -98,12 +95,11 @@ export function landOf(areaSqm: number, p: Params = DEFAULT_PARAMS): Land {
 
 const total = (flows: Flow[], direction: Flow['direction']) => flows.filter((f) => f.direction === direction).reduce((s, f) => s + f.amount, 0);
 
-function deal(id: DealId, p: Params, apartments: number, allFlows: Flow[], gains: Gains | null): Deal {
+function deal(id: DealId, apartments: number, allFlows: Flow[], gains: Gains | null): Deal {
   const flows = allFlows.filter((f) => f.amount > 0.5);
-  const apartmentsValue = apartments * apartmentValue(p);
   const received = total(flows, 'in');
   const paid = total(flows, 'out');
-  return { id, gains, apartments, apartmentsValue, flows, received, paid, bottomLine: apartmentsValue + received - paid };
+  return { id, gains, apartments, flows, received, paid };
 }
 
 /**
@@ -139,7 +135,7 @@ function cashSale(land: Land, areaSqm: number, p: Params, part: number): { gains
 
 export function cashDeal(areaSqm: number, p: Params = DEFAULT_PARAMS): Deal {
   const { gains, flows } = cashSale(landOf(areaSqm, p), areaSqm, p, 1);
-  return deal('cash', p, 0, flows, gains);
+  return deal('cash', 0, flows, gains);
 }
 
 export function combinationDeal(areaSqm: number, p: Params = DEFAULT_PARAMS): Combination {
@@ -153,7 +149,7 @@ export function combinationDeal(areaSqm: number, p: Params = DEFAULT_PARAMS): Co
   const whole = Math.ceil(apartments - EPS);
   const missing = whole - apartments;
   return {
-    ...deal('combination', p, apartments, [...flows, { kind: 'levy', ...permit, amount: land.levy * share }, { kind: 'services_vat', ...permit, amount: (services * p.vat) / 100 }], gains),
+    ...deal('combination', apartments, [...flows, { kind: 'levy', ...permit, amount: land.levy * share }, { kind: 'services_vat', ...permit, amount: (services * p.vat) / 100 }], gains),
     completion: missing > EPS ? { apartments: whole, cost: missing * apartmentValue(p) } : null,
   };
 }
@@ -174,24 +170,10 @@ export function servicesDeal(areaSqm: number, p: Params = DEFAULT_PARAMS): Servi
   });
   const { gains, flows } = cashSale(land, areaSqm, p, rightsSold / land.rights);
   return {
-    ...deal('services', p, apartments, [...construction, ...flows, { kind: 'levy', stage: 'permit', month: permit, amount: (land.levy * apartments) / land.rights, direction: 'out' }], gains),
+    ...deal('services', apartments, [...construction, ...flows, { kind: 'levy', stage: 'permit', month: permit, amount: (land.levy * apartments) / land.rights, direction: 'out' }], gains),
     equalQuotaShare: (land.rights * p.servicesQuota) / 100,
     rightsSold,
   };
-}
-
-export interface MoneySplit {
-  /** Apartments and money received. */
-  total: number;
-  construction: number;
-  taxesAndCosts: number;
-  left: number;
-}
-
-/** Where everything the owner receives goes. */
-export function moneySplit(d: Deal): MoneySplit {
-  const construction = total(d.flows.filter((f) => f.kind === 'construction'), 'out');
-  return { total: d.apartmentsValue + d.received, construction, taxesAndCosts: d.paid - construction, left: d.bottomLine };
 }
 
 export interface Stage {
@@ -201,11 +183,10 @@ export interface Stage {
   flows: Flow[];
 }
 
-/** The deal's payments by stage. Signing and plan approval are always there; delivery only when there are apartments. */
+/** The deal's payments by stage. Signing is always there; delivery only when there are apartments. */
 export function stagesOf(d: Deal, p: Params = DEFAULT_PARAMS): Stage[] {
   const month: [StageId, number][] = [
     ['signing', 0],
-    ['approval', months(p.approvalYears)],
     ['developer_payment', months(p.paymentYears)],
     ['permit', months(p.permitYears)],
     ['building', months(p.permitYears)],
@@ -213,7 +194,7 @@ export function stagesOf(d: Deal, p: Params = DEFAULT_PARAMS): Stage[] {
   ];
   return month
     .map(([id, m]) => ({ id, month: m, flows: d.flows.filter((f) => f.stage === id) }))
-    .filter((s) => s.id === 'signing' || s.id === 'approval' || s.flows.length > 0 || (s.id === 'delivery' && d.apartments > 0))
+    .filter((s) => s.id === 'signing' || s.flows.length > 0 || (s.id === 'delivery' && d.apartments > 0))
     .sort((a, b) => a.month - b.month);
 }
 

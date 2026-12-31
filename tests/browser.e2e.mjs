@@ -53,7 +53,6 @@ try {
       if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `${name}-${width}.png`), fullPage: true });
     };
 
-    const money = page.getByTestId('money');
     assert.equal(await page.getByRole('img', { name: /החלק שלכם בבניין: 2 דירות ועוד 64% מדירה/ }).count(), 1);
     assert.equal(await headline.count(), 0, 'nothing is shown before an option is chosen');
     await check('start');
@@ -67,25 +66,23 @@ try {
     assert.equal(await page.locator('details').count(), 2);
     assert.equal(await page.locator('details[open]').count(), 0);
     await check('combination-closed');
-    await page.getByText('כל המספרים, שורה אחר שורה').click();
-    assert.match(await page.getByTestId('bottom-line').innerText(), /1,656,000/);
+    await page.getByText('איך חישבנו את התשלומים?').click();
+    assert.match(await page.getByTestId('paid').innerText(), /652,000/);
     const stage = (title) => page.getByRole('listitem').filter({ hasText: title });
-    assert.match(await stage('חותמים עם היזם').innerText(), /130,000.*השבחה.*שנמכרת[^]*237,000.*מס שבח/);
+    assert.match(await stage('חותמים על הסכם').innerText(), /130,000.*השבחה.*שנמכרת[^]*237,000.*מס שבח/);
     assert.match(await stage('מקבלים אישור לבנות').innerText(), /70,000.*השבחה.*שנשארת/);
-    assert.doesNotMatch(await stage('התכנית לשכונה מאושרת').innerText(), /מס/);
+    assert.match(await stage('התכנית לשכונה אושרה').innerText(), /כבר קרה/);
     assert.equal(await page.getByText('אם תבחרו להשלים').count(), 1, 'the completion is one payment');
-    assert.match(await money.innerText(), /נשאר לכם[^]*1\.66 מיליון[^]*72%[^]*מסים והוצאות[^]*28%/);
     await check('combination');
 
     await page.getByRole('radio', { name: /מזומן/ }).check();
-    assert.match(await headline.innerText(), /420 אלף/);
-    assert.match(await stage('חותמים עם היזם').innerText(), /80,000.*מס שבח/);
+    assert.match(await headline.innerText(), /כסף, בלי דירה/);
+    assert.match(await stage('חותמים על הסכם').innerText(), /80,000.*מס שבח/);
     await check('cash');
 
     await page.getByRole('radio', { name: /שירותי בנייה/ }).check();
     assert.match(await headline.innerText(), /עד 2 דירות/);
     assert.match(await page.getByTestId('reality').innerText(), /25 מתוך 102/);
-    assert.match(await money.innerText(), /תשלום על הבנייה[^]*3\.39 מיליון/);
     assert.equal(await page.getByRole('img', { name: /כ-25 מתוך 102/ }).count(), 1);
     await page.locator('.assumptions summary').click();
     await check('services');
@@ -94,13 +91,13 @@ try {
     const live = page.getByTestId('live');
     const box = (name) => page.getByRole('textbox', { name, exact: true });
     const slider = (name) => page.getByRole('slider', { name: `${name}, סליידר` });
-    assert.equal(await page.getByRole('slider').count(), 19);
+    assert.equal(await page.getByRole('slider').count(), 18);
     await page.getByRole('radio', { name: /קומבינציה/ }).check();
     await slider('החלק שלכם בדירות').focus();
     for (let i = 0; i < 5; i += 1) await page.keyboard.press('ArrowUp');
     assert.equal(await box('החלק שלכם בדירות').inputValue(), '40');
     assert.match(await headline.innerText(), /דירה אחת ועוד 5% מדירה/);
-    assert.match(await live.innerText(), /דירה אחת ועוד 5% מדירה/);
+    assert.match(await live.innerText(), /דירה אחת ועוד 5% מדירה[^]*סך התשלומים/);
     assert.ok(await live.evaluate((e) => e.getBoundingClientRect().bottom <= innerHeight), 'the live result is in view');
     await box('מחיר דירה חדשה').fill('30,000');
     await page.getByRole('radio', { name: /מגרש 153/ }).check();
@@ -114,13 +111,12 @@ try {
     await page.getByRole('button', { name: 'איפוס כל המספרים' }).click();
     assert.match(await headline.innerText(), /92% מדירה/);
     assert.equal(await box('מע״מ').inputValue(), '18');
-    // Costs above everything received are said, not drawn as a broken bar.
-    await box('עלות בנייה').fill('60,000');
     await page.getByRole('radio', { name: /שירותי בנייה/ }).check();
-    assert.match(await money.innerText(), /חסרים/);
-    await check('over');
+    await slider('מע״מ').fill('17');
     await page.getByRole('button', { name: 'איפוס כל המספרים' }).click();
 
+    // The page shows payments, not what the deal is worth.
+    assert.doesNotMatch(await page.locator('body').innerText(), /לאן הולך הכסף|השורה התחתונה|נשאר לכם|ביד\b|מיליון/);
     // This version explains the options: no recommendation and nothing about financing.
     assert.doesNotMatch(await page.locator('body').innerText(), /הכיוון שלכם|הלווא|משכנתא|ריבית|הון עצמי|מימון/);
 

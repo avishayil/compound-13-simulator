@@ -26,7 +26,7 @@ function groupsOf(p: Params, area: number): { title: string; icon: Icon; fields:
       icon: House,
       fields: [
         { key: 'apartmentSqm', label: 'גודל דירה', unit: 'מ״ר' },
-        { key: 'apartmentPrice', label: 'מחיר דירה חדשה', unit: SHEKEL_PER_SQM },
+        { key: 'apartmentPrice', label: 'מחיר דירה חדשה', unit: SHEKEL_PER_SQM, help: 'לפיו מחושב התשלום להשלמה לדירה שלמה.' },
       ],
     },
     {
@@ -86,10 +86,9 @@ function groupsOf(p: Params, area: number): { title: string; icon: Icon; fields:
       ],
     },
     {
-      title: 'לוח זמנים (שנים מהיום)',
+      title: 'לוח זמנים (שנים מהחתימה)',
       icon: CalendarDots,
       fields: [
-        { key: 'approvalYears', label: 'התכנית מאושרת', unit: 'שנים' },
         { key: 'paymentYears', label: 'היזם משלם על הקרקע', unit: 'שנים' },
         { key: 'permitYears', label: 'אישור לבנות', unit: 'שנים' },
         { key: 'deliveryYears', label: 'מקבלים את הדירות', unit: 'שנים' },
@@ -101,7 +100,7 @@ function groupsOf(p: Params, area: number): { title: string; icon: Icon; fields:
 export interface LiveResult {
   title: string;
   headline: string;
-  left: string;
+  payments: string;
 }
 
 interface Props {
@@ -203,7 +202,7 @@ export function Assumptions({ typed, errors, params, area, changed, live, onChan
         <div className="live" data-testid="live">
           {live ? (
             <p>
-              <span>{live.title}</span> <strong>{live.headline}</strong> <span>{live.left}</span>
+              <span>{live.title}</span> <strong>{live.headline}</strong> <span>{live.payments}</span>
             </p>
           ) : (
             <p>בחרו למעלה אפשרות כדי לראות תוצאה.</p>

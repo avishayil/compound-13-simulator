@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PARAMS, LOT_IDS, type Params } from '../src/assumptions';
-import { areaForOneApartment, cashDeal, combinationDeal, landOf, maxArea, moneySplit, parseArea, servicesDeal, stagesOf, tableLevyPerSqm, type Deal, type FlowKind } from '../src/calc';
+import { areaForOneApartment, cashDeal, combinationDeal, landOf, maxArea, parseArea, servicesDeal, stagesOf, tableLevyPerSqm, type Deal, type FlowKind } from '../src/calc';
 import { readParams, slide } from '../src/params';
 
 const AREA_FOR_ONE_APARTMENT = areaForOneApartment(DEFAULT_PARAMS);
@@ -45,7 +45,7 @@ describe.each(REFERENCE)('$area m² matches the full simulator', ({ area, cash, 
     near(paid(d, 'sale_costs'), cash.costs);
     near(paid(d, 'levy'), cash.levy);
     near(paid(d, 'capital_gains'), cash.gains);
-    near(d.bottomLine, cash.sale - cash.costs - cash.levy - cash.gains);
+    near(d.paid, cash.costs + cash.levy + cash.gains);
   });
 
   it('combination', () => {
@@ -86,10 +86,7 @@ describe('the deals', () => {
         if (!d) continue;
         const flows = stagesOf(d).flatMap((s) => s.flows);
         expect(flows).toHaveLength(d.flows.length);
-        const m = moneySplit(d);
-        expect(m.left + m.construction + m.taxesAndCosts).toBeCloseTo(m.total, 4);
-        expect(Math.min(m.left, m.construction, m.taxesAndCosts)).toBeGreaterThanOrEqual(0);
-        expect(d.bottomLine).toBeCloseTo(d.apartmentsValue + d.received - d.paid, 4);
+        expect(d.paid).toBeCloseTo(flows.filter((f) => f.direction === 'out').reduce((t, f) => t + f.amount, 0), 4);
       }
   });
 
@@ -164,8 +161,8 @@ describe('changing the assumptions', () => {
   });
 
   it('sliders keep the times in order instead of making a mistake', () => {
-    for (const [key, max] of [['approvalYears', 5], ['permitYears', 10], ['deliveryYears', 15]] as const)
-      for (let v = key === 'approvalYears' ? 0 : key === 'permitYears' ? 0.5 : 1; v <= max; v += 0.5) {
+    for (const [key, max] of [['permitYears', 10], ['deliveryYears', 15]] as const)
+      for (let v = key === 'permitYears' ? 0.5 : 1; v <= max; v += 0.5) {
         const { params, errors } = readParams(slide(DEFAULT_PARAMS, key, v), '149');
         expect(errors).toEqual({});
         expect(params[key]).toBe(v);
@@ -176,7 +173,7 @@ describe('changing the assumptions', () => {
   it('stays consistent for other lots, times and prices', () => {
     const variants: Partial<Params>[] = [
       ...LOT_IDS.map((lot) => ({ lot })),
-      { paymentYears: 0, approvalYears: 0 },
+      { paymentYears: 0 },
       { paymentYears: 6, permitYears: 1, deliveryYears: 1.1 },
       { buildCost: 60_000, vat: 0, gainsRate: 0, saleCosts: 0 },
       { landPrice: 0 },
@@ -188,7 +185,6 @@ describe('changing the assumptions', () => {
         const stages = stagesOf(d, p);
         expect(stages.flatMap((s) => s.flows)).toHaveLength(d.flows.length);
         expect(stages.map((s) => s.month)).toEqual(stages.map((s) => s.month).sort((a, b) => a - b));
-        expect(d.bottomLine).toBeCloseTo(d.apartmentsValue + d.received - d.paid, 4);
         for (const s of stages) for (const f of s.flows) if (s.id !== 'building') expect(f.month).toBe(s.month);
       }
     }
